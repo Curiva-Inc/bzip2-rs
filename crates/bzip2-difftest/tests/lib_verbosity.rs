@@ -53,7 +53,7 @@ fn workload<A: Api>(v: i32) {
         assert_eq!(r.ret, BZ_OK);
         mark(&format!("stream-compress {name} bs={bs} wf={wf}"));
         let t = run_comp::<A>(data, *bs, v, *wf, &std_comp_ops(777, 555, 1000, 1));
-        assert_eq!(t.out.len() as u32 > 0, true);
+        assert!(t.out.len() as u32 > 0);
         streams.push((name.clone(), r.output().to_vec(), data.len()));
     }
     for (name, st, plain) in &streams {

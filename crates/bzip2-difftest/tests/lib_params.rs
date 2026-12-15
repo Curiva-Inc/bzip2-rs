@@ -103,7 +103,7 @@ fn param_b2b_compress_grid() {
 fn param_b2b_decompress_grid() {
     let plain = corpus::text(1, 600);
     let st = c_compress(&plain, 5, 30);
-    let garbage = vec![0x42u8, 0x5a, 0x68, 0x39, 1, 2, 3];
+    let garbage = [0x42u8, 0x5a, 0x68, 0x39, 1, 2, 3];
     for src in [&st[..], &garbage[..], &[][..]] {
         for small in [0, 1, 2, -1, 100, i32::MIN, i32::MAX] {
             for v in [-1, 0, 5, i32::MIN, i32::MAX] {

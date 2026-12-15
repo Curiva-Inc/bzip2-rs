@@ -369,7 +369,7 @@ impl Case {
             "  argv0: {:?}\n",
             self.argv0.as_deref().unwrap_or(self.tool.name())
         ));
-        let args: Vec<String> = self.args.iter().map(|a| fmt_arg(a)).collect();
+        let args: Vec<String> = self.args.iter().map(fmt_arg).collect();
         s.push_str(&format!("  args:  [{}]\n", args.join(", ")));
         s.push_str(&format!(
             "  env:   {:?} (environment otherwise cleared)\n",

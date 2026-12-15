@@ -204,7 +204,7 @@ pub fn zero_runs(seed: u64, n: usize) -> Vec<u8> {
     let mut v = Vec::with_capacity(n + 600);
     while v.len() < n {
         let z = rng.below(600);
-        v.extend(std::iter::repeat(0u8).take(z));
+        v.extend(std::iter::repeat_n(0u8, z));
         let b = rng.below(40);
         for _ in 0..b {
             v.push(rng.byte());
@@ -250,7 +250,7 @@ pub fn rle1_edges() -> Vec<Sample> {
     for r in 4..=255usize {
         let mut d = vec![b'x'; r];
         d.push(b'y');
-        d.extend(std::iter::repeat(b'z').take(r));
+        d.extend(std::iter::repeat_n(b'z', r));
         d.push(b'q');
         all.extend_from_slice(&d);
         v.push(s(format!("rle1-{r}"), d));
@@ -261,7 +261,7 @@ pub fn rle1_edges() -> Vec<Sample> {
     for r in [
         4usize, 5, 6, 255, 256, 257, 258, 259, 260, 261, 3, 2, 1, 8, 9,
     ] {
-        d.extend(std::iter::repeat(0x55u8).take(r));
+        d.extend(std::iter::repeat_n(0x55u8, r));
         d.push(0xAA);
     }
     v.push(s("rle1-mixed", d));

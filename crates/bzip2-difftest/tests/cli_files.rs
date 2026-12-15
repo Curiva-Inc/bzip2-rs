@@ -375,7 +375,7 @@ fn unreadable_and_missing_inputs_and_unwritable_directories() {
             args.extend_from_slice(files);
             let mut c = c;
             c.args = args.iter().map(Into::into).collect();
-            c.label = format!("{}", args.join(" "));
+            c.label = args.join(" ").to_string();
             c
         };
         let b = Case::new(Tool::Bzip2, "");

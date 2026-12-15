@@ -160,7 +160,7 @@ fn compress_call_patterns_small_inputs() {
 
 #[test]
 fn compress_call_patterns_medium_inputs() {
-    let med = vec![
+    let med = [
         Sample {
             name: "text-60000".into(),
             data: corpus::text(41, 60000),

@@ -13,6 +13,7 @@ pub struct Mutant {
 
 /// Small valid streams (from the C compressor) to damage. Includes a multi-block stream (block size 1, three blocks of
 /// a very compressible input) and streams with RLE runs, random data, tiny inputs.
+#[allow(clippy::vec_init_then_push)]
 pub fn base_streams() -> Vec<Vec<u8>> {
     let mut v = Vec::new();
     v.push(c_compress(b"", 9, 30));
@@ -124,7 +125,7 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
     let mut i = 0usize;
     while out.0.len() < total {
         i += 1;
-        let bi = if i % 7 == 0 {
+        let bi = if i.is_multiple_of(7) {
             MULTI_BLOCK_BASE.min(bases.len() - 1)
         } else {
             rng.below(bases.len())
