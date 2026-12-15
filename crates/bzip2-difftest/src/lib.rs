@@ -706,7 +706,10 @@ pub fn run_comp<A: Api>(data: &[u8], bs: i32, v: i32, wf: i32, ops: &[COp]) -> T
 /// Run the same ops against the C original and the system under test, return the first difference.
 pub fn compare_comp(data: &[u8], bs: i32, v: i32, wf: i32, ops: &[COp]) -> Option<String> {
     let r = run_comp::<CRef>(data, bs, v, wf, ops);
-    let s = run_comp::<Sut>(data, bs, v, wf, ops);
+    let s = match catch(|| run_comp::<Sut>(data, bs, v, wf, ops)) {
+        Ok(s) => s,
+        Err(p) => return Some(format!("system under test panicked: {p}")),
+    };
     r.diff(&s)
 }
 
@@ -897,17 +900,31 @@ pub fn compare_decomp(
     extra_after_end: bool,
 ) -> Option<String> {
     let r = run_decomp::<CRef>(data, 0, small, in_chunk, win, out_cap, extra_after_end);
-    let s = run_decomp::<Sut>(data, 0, small, in_chunk, win, out_cap, extra_after_end);
+    let s = match catch(|| run_decomp::<Sut>(data, 0, small, in_chunk, win, out_cap, extra_after_end)) {
+        Ok(s) => s,
+        Err(p) => return Some(format!("system under test panicked: {p}")),
+    };
     r.diff(&s)
 }
 
 /// Panic-catching wrapper: the closure result, or a description of the panic (a panic in the system under test is
 /// a mismatch to report, never to hide).
 pub fn catch<T>(f: impl FnOnce() -> T) -> Result<T, String> {
-    let prev = std::panic::take_hook();
-    std::panic::set_hook(Box::new(|_| {}));
+    use std::cell::Cell;
+    use std::sync::Once;
+    thread_local!(static SILENT: Cell<bool> = const { Cell::new(false) });
+    static HOOK: Once = Once::new();
+    HOOK.call_once(|| {
+        let prev = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !SILENT.with(|s| s.get()) {
+                prev(info);
+            }
+        }));
+    });
+    SILENT.with(|s| s.set(true));
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
-    std::panic::set_hook(prev);
+    SILENT.with(|s| s.set(false));
     r.map_err(|e| {
         if let Some(s) = e.downcast_ref::<&str>() {
             format!("PANIC: {s}")
@@ -924,8 +941,9 @@ pub fn assert_no_mismatch(test: &str, total: usize, mismatches: &[String]) {
     if mismatches.is_empty() {
         return;
     }
-    let mut s = format!("{test}: {} mismatches in {total} cases; first {}:\n", mismatches.len(), mismatches.len().min(8));
-    for m in mismatches.iter().take(8) {
+    let show = if std::env::var_os("BZ_DT_ALL").is_some() { usize::MAX } else { 8 };
+    let mut s = format!("{test}: {} mismatches in {total} cases; first {}:\n", mismatches.len(), mismatches.len().min(show));
+    for m in mismatches.iter().take(show) {
         s.push_str(m);
         s.push('\n');
     }
