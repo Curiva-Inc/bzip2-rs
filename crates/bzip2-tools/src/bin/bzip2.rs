@@ -6,8 +6,8 @@
 use std::cell::UnsafeCell;
 
 use bzip2::{
-    BzFile, Stdio, BZ_CONFIG_ERROR, BZ_DATA_ERROR, BZ_DATA_ERROR_MAGIC, BZ_IO_ERROR, BZ_MAX_UNUSED, BZ_MEM_ERROR,
-    BZ_OK, BZ_STREAM_END, BZ_UNEXPECTED_EOF,
+    BzFile, Stdio, BZ_CONFIG_ERROR, BZ_DATA_ERROR, BZ_DATA_ERROR_MAGIC, BZ_IO_ERROR, BZ_MAX_UNUSED,
+    BZ_MEM_ERROR, BZ_OK, BZ_STREAM_END, BZ_UNEXPECTED_EOF,
 };
 use bzip2_cfile::CFile;
 use bzip2_tools::{
@@ -173,7 +173,12 @@ fn uint64_to_ascii(n: &UInt64) -> Vec<u8> {
 
 /// The `-v` compression ratio line of `compressStream` (bzip2.c:396), formatted by libc's `snprintf` so the
 /// floating point text is the C one.
-fn format_ratio_line(nbytes_in_lo32: u32, nbytes_in_hi32: u32, nbytes_out_lo32: u32, nbytes_out_hi32: u32) -> Vec<u8> {
+fn format_ratio_line(
+    nbytes_in_lo32: u32,
+    nbytes_in_hi32: u32,
+    nbytes_out_lo32: u32,
+    nbytes_out_hi32: u32,
+) -> Vec<u8> {
     let nbytes_in = uint64_from_uint32s(nbytes_in_lo32, nbytes_in_hi32);
     let nbytes_out = uint64_from_uint32s(nbytes_out_lo32, nbytes_out_hi32);
     let nbytes_in_d = uint64_to_double(&nbytes_in);
@@ -265,7 +270,11 @@ fn compress_stream(stream: *mut FILE, z_stream: *mut FILE) {
     }
 }
 
-fn compress_stream_body(bzf: &mut Option<BzFile<CFile>>, stream: *mut FILE, z_stream: *mut FILE) -> Result<(), Fail> {
+fn compress_stream_body(
+    bzf: &mut Option<BzFile<CFile>>,
+    stream: *mut FILE,
+    z_stream: *mut FILE,
+) -> Result<(), Fail> {
     let mut ibuf = [0u8; 5000];
 
     if ferror(stream) {
@@ -275,7 +284,12 @@ fn compress_stream_body(bzf: &mut Option<BzFile<CFile>>, stream: *mut FILE, z_st
         return Err(Fail::Io);
     }
 
-    match BzFile::write_open(CFile(z_stream), g().block_size_100k, g().verbosity, g().work_factor) {
+    match BzFile::write_open(
+        CFile(z_stream),
+        g().block_size_100k,
+        g().verbosity,
+        g().work_factor,
+    ) {
         Ok(b) => *bzf = Some(b),
         Err((bzerr, _)) => return Err(Fail::Bz(bzerr)),
     }
@@ -341,7 +355,12 @@ fn compress_stream_body(bzf: &mut Option<BzFile<CFile>>, stream: *mut FILE, z_st
         if nbytes_in_lo32 == 0 && nbytes_in_hi32 == 0 {
             eprint_parts(&[b" no data compressed.\n"]);
         } else {
-            let line = format_ratio_line(nbytes_in_lo32, nbytes_in_hi32, nbytes_out_lo32, nbytes_out_hi32);
+            let line = format_ratio_line(
+                nbytes_in_lo32,
+                nbytes_in_hi32,
+                nbytes_out_lo32,
+                nbytes_out_hi32,
+            );
             eprint_parts(&[&line]);
         }
     }
@@ -418,7 +437,13 @@ fn uncompress_stream(z_stream: *mut FILE, stream: *mut FILE) -> bool {
                 false
             } else {
                 if g().noisy {
-                    eprint_parts(&[b"\n", &prog(), b": ", &g().in_name.clone(), b": trailing garbage after EOF ignored\n"]);
+                    eprint_parts(&[
+                        b"\n",
+                        &prog(),
+                        b": ",
+                        &g().in_name.clone(),
+                        b": trailing garbage after EOF ignored\n",
+                    ]);
                 }
                 true
             }
@@ -445,7 +470,12 @@ fn uncompress_stream_loop(
     }
 
     loop {
-        match BzFile::read_open(CFile(z_stream), g().verbosity, g().small_mode as i32, Some(&unused[..n_unused])) {
+        match BzFile::read_open(
+            CFile(z_stream),
+            g().verbosity,
+            g().small_mode as i32,
+            Some(&unused[..n_unused]),
+        ) {
             Ok(b) => *bzf = Some(b),
             Err((bzerr, _)) => return Loop::Bz(bzerr),
         }
@@ -587,7 +617,11 @@ fn test_stream(z_stream: *mut FILE) -> bool {
     }
 }
 
-fn test_stream_loop(bzf: &mut Option<BzFile<CFile>>, stream_no: &mut i32, z_stream: *mut FILE) -> Loop {
+fn test_stream_loop(
+    bzf: &mut Option<BzFile<CFile>>,
+    stream_no: &mut i32,
+    z_stream: *mut FILE,
+) -> Loop {
     let mut obuf = [0u8; 5000];
     let mut unused = [0u8; BZ_MAX_UNUSED];
     let mut n_unused: usize = 0;
@@ -597,7 +631,12 @@ fn test_stream_loop(bzf: &mut Option<BzFile<CFile>>, stream_no: &mut i32, z_stre
     }
 
     loop {
-        match BzFile::read_open(CFile(z_stream), g().verbosity, g().small_mode as i32, Some(&unused[..n_unused])) {
+        match BzFile::read_open(
+            CFile(z_stream),
+            g().verbosity,
+            g().small_mode as i32,
+            Some(&unused[..n_unused]),
+        ) {
             Ok(b) => *bzf = Some(b),
             Err((bzerr, _)) => return Loop::Bz(bzerr),
         }
@@ -649,17 +688,25 @@ fn set_exit(v: i32) {
 /// C: bzip2.c:659
 fn cadvise() {
     if g().noisy {
-        eprint_parts(&[b"\nIt is possible that the compressed file(s) have become corrupted.\n\
+        eprint_parts(&[
+            b"\nIt is possible that the compressed file(s) have become corrupted.\n\
 You can use the -tvv option to test integrity of such files.\n\n\
 You can use the `bzip2recover' program to attempt to recover\n\
-data from undamaged sections of corrupted files.\n\n"]);
+data from undamaged sections of corrupted files.\n\n",
+        ]);
     }
 }
 
 /// C: bzip2.c:674
 fn show_file_names() {
     if g().noisy {
-        eprint_parts(&[b"\tInput file = ", &g().in_name.clone(), b", output file = ", &g().out_name.clone(), b"\n"]);
+        eprint_parts(&[
+            b"\tInput file = ",
+            &g().in_name.clone(),
+            b", output file = ",
+            &g().out_name.clone(),
+            b"\n",
+        ]);
     }
 }
 
@@ -673,7 +720,12 @@ fn clean_up_and_fail(ec: i32) -> ! {
         let ret_val = unsafe { libc::stat(in_c.as_ptr(), &mut stat_buf) };
         if ret_val == 0 {
             if g().noisy {
-                eprint_parts(&[&prog(), b": Deleting output file ", &g().out_name.clone(), b", if it exists.\n"]);
+                eprint_parts(&[
+                    &prog(),
+                    b": Deleting output file ",
+                    &g().out_name.clone(),
+                    b", if it exists.\n",
+                ]);
             }
             if !g().output_handle_just_in_case.is_null() {
                 fclose(g().output_handle_just_in_case);
@@ -682,14 +734,28 @@ fn clean_up_and_fail(ec: i32) -> ! {
             // SAFETY: valid C string.
             let ret_val = unsafe { libc::remove(out_c.as_ptr()) };
             if ret_val != 0 {
-                eprint_parts(&[&prog(), b": WARNING: deletion of output file (apparently) failed.\n"]);
+                eprint_parts(&[
+                    &prog(),
+                    b": WARNING: deletion of output file (apparently) failed.\n",
+                ]);
             }
         } else {
             let p = prog();
             eprint_parts(&[&p, b": WARNING: deletion of output file suppressed\n"]);
-            eprint_parts(&[&p, b":    since input file no longer exists.  Output file\n"]);
-            eprint_parts(&[&p, b":    `", &g().out_name.clone(), b"' may be incomplete.\n"]);
-            eprint_parts(&[&p, b":    I suggest doing an integrity test (bzip2 -tv) of it.\n"]);
+            eprint_parts(&[
+                &p,
+                b":    since input file no longer exists.  Output file\n",
+            ]);
+            eprint_parts(&[
+                &p,
+                b":    `",
+                &g().out_name.clone(),
+                b"' may be incomplete.\n",
+            ]);
+            eprint_parts(&[
+                &p,
+                b":    I suggest doing an integrity test (bzip2 -tv) of it.\n",
+            ]);
         }
     }
 
@@ -702,7 +768,9 @@ fn clean_up_and_fail(ec: i32) -> ! {
             b":    ",
             g().num_file_names.to_string().as_bytes(),
             b" specified on command line, ",
-            (g().num_file_names - g().num_files_processed).to_string().as_bytes(),
+            (g().num_file_names - g().num_files_processed)
+                .to_string()
+                .as_bytes(),
             b" not processed yet.\n\n",
         ]);
     }
@@ -725,7 +793,11 @@ fn panic_(s: &str) -> ! {
 
 /// C: bzip2.c:761
 fn crc_error() -> ! {
-    eprint_parts(&[b"\n", &prog(), b": Data integrity error when decompressing.\n"]);
+    eprint_parts(&[
+        b"\n",
+        &prog(),
+        b": Data integrity error when decompressing.\n",
+    ]);
     show_file_names();
     cadvise();
     clean_up_and_fail(2)
@@ -750,7 +822,11 @@ fn compressed_stream_eof() -> ! {
 /// C: bzip2.c:791
 fn io_error() -> ! {
     let e = errno();
-    eprint_parts(&[b"\n", &prog(), b": I/O or other error, bailing out.  Possible reason follows.\n"]);
+    eprint_parts(&[
+        b"\n",
+        &prog(),
+        b": I/O or other error, bailing out.  Possible reason follows.\n",
+    ]);
     perror(&prog(), Some(e));
     show_file_names();
     clean_up_and_fail(1)
@@ -758,7 +834,11 @@ fn io_error() -> ! {
 
 /// C: bzip2.c:805
 extern "C" fn my_signal_catcher(_n: c_int) {
-    eprint_parts(&[b"\n", &prog(), b": Control-C or similar caught, quitting.\n"]);
+    eprint_parts(&[
+        b"\n",
+        &prog(),
+        b": Control-C or similar caught, quitting.\n",
+    ]);
     clean_up_and_fail(1)
 }
 
@@ -837,11 +917,13 @@ fn out_of_memory() -> ! {
 
 /// C: bzip2.c:884
 fn config_error() -> ! {
-    eprint_parts(&[b"bzip2: I'm not configured correctly for this platform!\n\
+    eprint_parts(
+        &[b"bzip2: I'm not configured correctly for this platform!\n\
 \tI require Int32, Int16 and Char to have sizes\n\
 \tof 4, 2 and 1 bytes to run properly, and they don't.\n\
 \tProbably you can fix this by defining them correctly,\n\
-\tand recompiling.  Bye!\n"]);
+\tand recompiling.  Bye!\n"],
+    );
     set_exit(3);
     exit(g().exit_value)
 }
@@ -891,7 +973,13 @@ fn file_exists(name: &[u8]) -> bool {
 fn fopen_output_safely(name: &[u8], mode: &str) -> *mut FILE {
     let n = cstr(name);
     // SAFETY: n is a valid C string; the mode argument is the (promoted) mode_t the variadic open() expects.
-    let fh = unsafe { libc::open(n.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL, (libc::S_IWUSR | libc::S_IRUSR) as libc::c_uint) };
+    let fh = unsafe {
+        libc::open(
+            n.as_ptr(),
+            libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL,
+            (libc::S_IWUSR | libc::S_IRUSR) as libc::c_uint,
+        )
+    };
     if fh == -1 {
         return std::ptr::null_mut();
     }
@@ -1052,14 +1140,28 @@ fn compress(name: Option<&[u8]>) {
         return;
     }
     if src_mode != SM_I2O && !file_exists(&in_name) {
-        eprint_parts(&[&p, b": Can't open input file ", &in_name, b": ", &strerror_errno(), b".\n"]);
+        eprint_parts(&[
+            &p,
+            b": Can't open input file ",
+            &in_name,
+            b": ",
+            &strerror_errno(),
+            b".\n",
+        ]);
         set_exit(1);
         return;
     }
     for z in Z_SUFFIX.iter() {
         if has_suffix(&in_name, z) {
             if g().noisy {
-                eprint_parts(&[&p, b": Input file ", &in_name, b" already has ", z, b" suffix.\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Input file ",
+                    &in_name,
+                    b" already has ",
+                    z,
+                    b" suffix.\n",
+                ]);
             }
             set_exit(1);
             return;
@@ -1143,7 +1245,14 @@ fn compress(name: Option<&[u8]>) {
                 return;
             }
             if in_str.is_null() {
-                eprint_parts(&[&p, b": Can't open input file ", &in_name, b": ", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't open input file ",
+                    &in_name,
+                    b": ",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 set_exit(1);
                 return;
             }
@@ -1153,7 +1262,14 @@ fn compress(name: Option<&[u8]>) {
             in_str = fopen(&in_name, "rb");
             out_str = fopen_output_safely(&out_name, "wb");
             if out_str.is_null() {
-                eprint_parts(&[&p, b": Can't create output file ", &out_name, b": ", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't create output file ",
+                    &out_name,
+                    b": ",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 if !in_str.is_null() {
                     fclose(in_str);
                 }
@@ -1161,7 +1277,14 @@ fn compress(name: Option<&[u8]>) {
                 return;
             }
             if in_str.is_null() {
-                eprint_parts(&[&p, b": Can't open input file ", &in_name, b": ", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't open input file ",
+                    &in_name,
+                    b": ",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 if !out_str.is_null() {
                     fclose(out_str);
                 }
@@ -1253,7 +1376,14 @@ fn uncompress(name: Option<&[u8]>) {
         return;
     }
     if src_mode != SM_I2O && !file_exists(&in_name) {
-        eprint_parts(&[&p, b": Can't open input file ", &in_name, b": ", &strerror_errno(), b".\n"]);
+        eprint_parts(&[
+            &p,
+            b": Can't open input file ",
+            &in_name,
+            b": ",
+            &strerror_errno(),
+            b".\n",
+        ]);
         set_exit(1);
         return;
     }
@@ -1275,11 +1405,16 @@ fn uncompress(name: Option<&[u8]>) {
         set_exit(1);
         return;
     }
-    if cant_guess {
-        if g().noisy {
-            eprint_parts(&[&p, b": Can't guess original name for ", &in_name, b" -- using ", &out_name, b"\n"]);
-        }
-        // just a warning, no return
+    // just a warning, no return
+    if cant_guess && g().noisy {
+        eprint_parts(&[
+            &p,
+            b": Can't guess original name for ",
+            &in_name,
+            b" -- using ",
+            &out_name,
+            b"\n",
+        ]);
     }
     if src_mode == SM_F2F && file_exists(&out_name) {
         if g().force_overwrite {
@@ -1332,7 +1467,14 @@ fn uncompress(name: Option<&[u8]>) {
             in_str = fopen(&in_name, "rb");
             out_str = c_stdout();
             if in_str.is_null() {
-                eprint_parts(&[&p, b": Can't open input file ", &in_name, b":", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't open input file ",
+                    &in_name,
+                    b":",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 set_exit(1);
                 return;
             }
@@ -1342,7 +1484,14 @@ fn uncompress(name: Option<&[u8]>) {
             in_str = fopen(&in_name, "rb");
             out_str = fopen_output_safely(&out_name, "wb");
             if out_str.is_null() {
-                eprint_parts(&[&p, b": Can't create output file ", &out_name, b": ", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't create output file ",
+                    &out_name,
+                    b": ",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 if !in_str.is_null() {
                     fclose(in_str);
                 }
@@ -1350,7 +1499,14 @@ fn uncompress(name: Option<&[u8]>) {
                 return;
             }
             if in_str.is_null() {
-                eprint_parts(&[&p, b": Can't open input file ", &in_name, b": ", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't open input file ",
+                    &in_name,
+                    b": ",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 if !out_str.is_null() {
                     fclose(out_str);
                 }
@@ -1442,7 +1598,14 @@ fn testf(name: Option<&[u8]>) {
         return;
     }
     if src_mode != SM_I2O && !file_exists(&in_name) {
-        eprint_parts(&[&p, b": Can't open input ", &in_name, b": ", &strerror_errno(), b".\n"]);
+        eprint_parts(&[
+            &p,
+            b": Can't open input ",
+            &in_name,
+            b": ",
+            &strerror_errno(),
+            b".\n",
+        ]);
         set_exit(1);
         return;
     }
@@ -1472,7 +1635,14 @@ fn testf(name: Option<&[u8]>) {
         SM_F2O | SM_F2F => {
             in_str = fopen(&in_name, "rb");
             if in_str.is_null() {
-                eprint_parts(&[&p, b": Can't open input file ", &in_name, b":", &strerror_errno(), b".\n"]);
+                eprint_parts(&[
+                    &p,
+                    b": Can't open input file ",
+                    &in_name,
+                    b":",
+                    &strerror_errno(),
+                    b".\n",
+                ]);
                 set_exit(1);
                 return;
             }
@@ -1564,7 +1734,12 @@ fn usage(full_prog_name: &[u8]) {
 
 /// C: bzip2.c:1670
 fn redundant(flag: &[u8]) {
-    eprint_parts(&[&prog(), b": ", flag, b" is redundant in versions 0.9.5 and above\n"]);
+    eprint_parts(&[
+        &prog(),
+        b": ",
+        flag,
+        b" is redundant in versions 0.9.5 and above\n",
+    ]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1580,7 +1755,11 @@ fn is_space(c: u8) -> bool {
 fn flags_from_env_value(envbase: &[u8]) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     // The C walks a NUL terminated string; a trailing 0 stands in for the terminator.
-    let mut s = envbase[..envbase.iter().position(|&c| c == 0).unwrap_or(envbase.len())].to_vec();
+    let mut s = envbase[..envbase
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(envbase.len())]
+        .to_vec();
     s.push(0);
     let mut p = 0usize;
     let mut i = 0usize;
@@ -1651,8 +1830,14 @@ fn main() {
     // Set up signal handlers for mem access errors
     // SAFETY: installing handlers with signal(2); the handlers are extern "C" fns with the right signature.
     unsafe {
-        libc::signal(libc::SIGSEGV, my_sigsegv_or_sigbus_catcher as *const () as usize as libc::sighandler_t);
-        libc::signal(libc::SIGBUS, my_sigsegv_or_sigbus_catcher as *const () as usize as libc::sighandler_t);
+        libc::signal(
+            libc::SIGSEGV,
+            my_sigsegv_or_sigbus_catcher as *const () as usize as libc::sighandler_t,
+        );
+        libc::signal(
+            libc::SIGBUS,
+            my_sigsegv_or_sigbus_catcher as *const () as usize as libc::sighandler_t,
+        );
     }
 
     g().in_name = copy_file_name(b"(none)");
@@ -1695,7 +1880,11 @@ fn main() {
     }
 
     // Determine source modes; flag handling may change this too.
-    g().src_mode = if g().num_file_names == 0 { SM_I2O } else { SM_F2F };
+    g().src_mode = if g().num_file_names == 0 {
+        SM_I2O
+    } else {
+        SM_F2F
+    };
 
     // Determine what to do (compress/uncompress/test/cat).
     // Note that subsequent flag handling may change this.
@@ -1707,9 +1896,17 @@ fn main() {
         g().op_mode = OM_UNZ;
     }
 
-    if contains(&pn, b"z2cat") || contains(&pn, b"Z2CAT") || contains(&pn, b"zcat") || contains(&pn, b"ZCAT") {
+    if contains(&pn, b"z2cat")
+        || contains(&pn, b"Z2CAT")
+        || contains(&pn, b"zcat")
+        || contains(&pn, b"ZCAT")
+    {
         g().op_mode = OM_UNZ;
-        g().src_mode = if g().num_file_names == 0 { SM_I2O } else { SM_F2O };
+        g().src_mode = if g().num_file_names == 0 {
+            SM_I2O
+        } else {
+            SM_F2O
+        };
     }
 
     // Look at the flags.
@@ -1811,9 +2008,18 @@ fn main() {
     if g().src_mode == SM_F2F {
         // SAFETY: installing handlers with signal(2).
         unsafe {
-            libc::signal(libc::SIGINT, my_signal_catcher as *const () as usize as libc::sighandler_t);
-            libc::signal(libc::SIGTERM, my_signal_catcher as *const () as usize as libc::sighandler_t);
-            libc::signal(libc::SIGHUP, my_signal_catcher as *const () as usize as libc::sighandler_t);
+            libc::signal(
+                libc::SIGINT,
+                my_signal_catcher as *const () as usize as libc::sighandler_t,
+            );
+            libc::signal(
+                libc::SIGTERM,
+                my_signal_catcher as *const () as usize as libc::sighandler_t,
+            );
+            libc::signal(
+                libc::SIGHUP,
+                my_signal_catcher as *const () as usize as libc::sighandler_t,
+            );
         }
     }
 
@@ -1876,8 +2082,10 @@ fn main() {
         }
         if g().test_fails_exist {
             if g().noisy {
-                eprint_parts(&[b"\nYou can use the `bzip2recover' program to attempt to recover\n\
-data from undamaged sections of corrupted files.\n\n"]);
+                eprint_parts(&[
+                    b"\nYou can use the `bzip2recover' program to attempt to recover\n\
+data from undamaged sections of corrupted files.\n\n",
+                ]);
             }
             set_exit(2);
             exit(g().exit_value);
@@ -1932,14 +2140,20 @@ mod tests {
         assert_eq!(uint64_to_ascii(&uint64_from_uint32s(0, 0)), b"0");
         assert_eq!(uint64_to_ascii(&uint64_from_uint32s(12345, 0)), b"12345");
         assert_eq!(uint64_to_ascii(&uint64_from_uint32s(0, 1)), b"4294967296");
-        assert_eq!(uint64_to_ascii(&uint64_from_uint32s(u32::MAX, u32::MAX)), b"18446744073709551615");
+        assert_eq!(
+            uint64_to_ascii(&uint64_from_uint32s(u32::MAX, u32::MAX)),
+            b"18446744073709551615"
+        );
         assert_eq!(uint64_to_double(&uint64_from_uint32s(0, 1)), 4294967296.0);
     }
 
     #[test]
     fn ratio_line_format() {
         let l = format_ratio_line(1000, 0, 250, 0);
-        assert_eq!(String::from_utf8(l).unwrap(), " 4.000:1,  2.000 bits/byte, 75.00% saved, 1000 in, 250 out.\n");
+        assert_eq!(
+            String::from_utf8(l).unwrap(),
+            " 4.000:1,  2.000 bits/byte, 75.00% saved, 1000 in, 250 out.\n"
+        );
         let l = format_ratio_line(3, 0, 40, 0);
         assert_eq!(
             String::from_utf8(l).unwrap(),
@@ -1953,7 +2167,10 @@ mod tests {
         assert_eq!(w(b""), Vec::<Vec<u8>>::new());
         assert_eq!(w(b"   "), Vec::<Vec<u8>>::new());
         assert_eq!(w(b"-v"), vec![b"-v".to_vec()]);
-        assert_eq!(w(b"  -v \t-k\n--fast  "), vec![b"-v".to_vec(), b"-k".to_vec(), b"--fast".to_vec()]);
+        assert_eq!(
+            w(b"  -v \t-k\n--fast  "),
+            vec![b"-v".to_vec(), b"-k".to_vec(), b"--fast".to_vec()]
+        );
         let long = vec![b'x'; 2000];
         let r = w(&long);
         assert_eq!(r.len(), 1);

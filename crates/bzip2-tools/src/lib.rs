@@ -52,7 +52,12 @@ pub fn set_errno(e: c_int) {
 pub fn stderr_write(buf: &[u8]) {
     // SAFETY: stderr is a valid FILE*, buf is valid for buf.len() bytes.
     unsafe {
-        libc::fwrite(buf.as_ptr() as *const libc::c_void, 1, buf.len(), c_stderr());
+        libc::fwrite(
+            buf.as_ptr() as *const libc::c_void,
+            1,
+            buf.len(),
+            c_stderr(),
+        );
     }
 }
 

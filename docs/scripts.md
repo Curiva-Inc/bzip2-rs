@@ -12,3 +12,14 @@ found before one earlier on the caller's `PATH`. To run them with the Rust binar
 `/usr/bin/bzip2`, or run them where `/usr/bin` has no `bzip2`, or drop that line from a copy of the script.
 
 Verification status: see the "Verification" section below.
+
+## Verification
+
+Run with the Rust `bzip2` (built from `crates/bzip2-tools`) first on `PATH`, using copies of `bzgrep`, `bzdiff` and
+`bzmore` with their `PATH=` line removed (see the caveat above):
+
+- `bzgrep kidney a.bz2 b.bz2` prints `a.bz2:beta kidney`; `bzgrep -c a a.bz2` prints `3`; `bzgrep -h gamma a.bz2`
+  prints `gamma`.
+- `bzdiff a.bz2 b.bz2` prints the expected `2c2` diff and exits 1.
+- `MORE=cat bzmore a.bz2` prints the decompressed file under the `------> a.bz2 <------` header.
+- `command -v bzip2` inside the scripts' environment resolved to the Rust binary.

@@ -60,7 +60,8 @@ fn main() {
     }
 
     // SAFETY: f is a valid FILE*, inbuf is valid for M_BLOCK bytes.
-    let n_in = unsafe { libc::fread(inbuf.as_mut_ptr() as *mut libc::c_void, 1, M_BLOCK, f) } as i32;
+    let n_in =
+        unsafe { libc::fread(inbuf.as_mut_ptr() as *mut libc::c_void, 1, M_BLOCK, f) } as i32;
     ep(&[&n_in.to_string(), " bytes read\n"]);
 
     let mut n_z: u32 = M_BLOCK as u32;
@@ -72,13 +73,20 @@ fn main() {
         ep(&["bit ", &bit.to_string(), "  "]);
         flip_bit(&mut zbuf, bit);
         let mut n_out: u32 = M_BLOCK_OUT as u32;
-        let r = bzip2::buff_to_buff_decompress(&mut outbuf, &mut n_out, &zbuf[..n_z as usize], 0, 0);
+        let r =
+            bzip2::buff_to_buff_decompress(&mut outbuf, &mut n_out, &zbuf[..n_z as usize], 0, 0);
         let name = BZERRORSTRINGS[(-(r as i64)) as usize];
         ep(&[" ", &r.to_string(), "  ", name, " "]);
         if r != bzip2::BZ_OK {
             ep(&["\n"]);
         } else if n_out as i32 != n_in {
-            ep(&["nIn/nOut mismatch ", &n_in.to_string(), " ", &n_out.to_string(), "\n"]);
+            ep(&[
+                "nIn/nOut mismatch ",
+                &n_in.to_string(),
+                " ",
+                &n_out.to_string(),
+                "\n",
+            ]);
             std::process::exit(1);
         } else {
             let n = n_out as usize;

@@ -122,8 +122,15 @@ fn snapshot(dir: &Path) -> BTreeMap<String, (String, u32, i64, Vec<u8>)> {
         } else {
             "file"
         };
-        let content = if md.is_file() { std::fs::read(e.path()).unwrap() } else { vec![] };
-        m.insert(name, (kind.to_string(), md.mode() & 0o7777, md.mtime(), content));
+        let content = if md.is_file() {
+            std::fs::read(e.path()).unwrap()
+        } else {
+            vec![]
+        };
+        m.insert(
+            name,
+            (kind.to_string(), md.mode() & 0o7777, md.mtime(), content),
+        );
     }
     m
 }
@@ -172,15 +179,23 @@ pub fn compare(c_exe: &Path, rust_exe: &Path, case: &Case) -> Outcome {
         String::from_utf8_lossy(&c.stderr),
         "stderr differs (left = rust, right = C)"
     );
-    assert_eq!(r.code, c.code, "exit status differs (left = rust, right = C)");
+    assert_eq!(
+        r.code, c.code,
+        "exit status differs (left = rust, right = C)"
+    );
     assert_eq!(r.signal, c.signal, "terminating signal differs");
     assert_eq!(r.stdout, c.stdout, "stdout differs");
-    assert_eq!(r.files, c.files, "directory contents differ (left = rust, right = C)");
+    assert_eq!(
+        r.files, c.files,
+        "directory contents differ (left = rust, right = C)"
+    );
     c
 }
 
 pub fn sample_text(n: usize, seed: u32) -> Vec<u8> {
-    let words = ["alpha", "beta", "gamma", "delta", "kidney", "trial", "block", "sort", "\n", "bzip2 "];
+    let words = [
+        "alpha", "beta", "gamma", "delta", "kidney", "trial", "block", "sort", "\n", "bzip2 ",
+    ];
     let mut x = seed.wrapping_mul(2654435761).wrapping_add(12345);
     let mut v = Vec::new();
     while v.len() < n {

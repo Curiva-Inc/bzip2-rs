@@ -41,7 +41,12 @@ const BZ_HDR_0: u8 = 0x30;
 fn read_error() -> ! {
     let e = errno();
     let (prog, inf) = names();
-    eprint_parts(&[&prog, b": I/O error reading `", &inf, b"', possible reason follows.\n"]);
+    eprint_parts(&[
+        &prog,
+        b": I/O error reading `",
+        &inf,
+        b"', possible reason follows.\n",
+    ]);
     perror(&prog, Some(e));
     eprint_parts(&[&prog, b": warning: output file(s) may be incomplete.\n"]);
     exit(1)
@@ -51,7 +56,12 @@ fn read_error() -> ! {
 fn write_error() -> ! {
     let e = errno();
     let (prog, inf) = names();
-    eprint_parts(&[&prog, b": I/O error reading `", &inf, b"', possible reason follows.\n"]);
+    eprint_parts(&[
+        &prog,
+        b": I/O error reading `",
+        &inf,
+        b"', possible reason follows.\n",
+    ]);
     perror(&prog, Some(e));
     eprint_parts(&[&prog, b": warning: output file(s) may be incomplete.\n"]);
     exit(1)
@@ -61,7 +71,12 @@ fn write_error() -> ! {
 #[allow(dead_code)]
 fn malloc_fail(n: i32) -> ! {
     let (prog, _) = names();
-    eprint_parts(&[&prog, b": malloc failed on request for ", n.to_string().as_bytes(), b" bytes.\n"]);
+    eprint_parts(&[
+        &prog,
+        b": malloc failed on request for ",
+        n.to_string().as_bytes(),
+        b" bytes.\n",
+    ]);
     eprint_parts(&[&prog, b": warning: output file(s) may be incomplete.\n"]);
     exit(1)
 }
@@ -78,7 +93,10 @@ fn too_many_blocks(max_handled_blocks: i32) -> ! {
         b" blocks\n",
     ]);
     eprint_parts(&[&prog, b": and cannot be handled.  To fix, increase\n"]);
-    eprint_parts(&[&prog, b": BZ_MAX_HANDLED_BLOCKS in bzip2recover.c, and recompile.\n"]);
+    eprint_parts(&[
+        &prog,
+        b": BZ_MAX_HANDLED_BLOCKS in bzip2recover.c, and recompile.\n",
+    ]);
     exit(1)
 }
 
@@ -224,7 +242,10 @@ fn out_file_name(in_file_name: &[u8], wr_block: i32) -> Vec<u8> {
         None => 0,
     };
     let mut out = in_file_name[..ofs].to_vec();
-    let rec: Vec<u8> = format!("rec{:5}", wr_block + 1).bytes().map(|c| if c == b' ' { b'0' } else { c }).collect();
+    let rec: Vec<u8> = format!("rec{:5}", wr_block + 1)
+        .bytes()
+        .map(|c| if c == b' ' { b'0' } else { c })
+        .collect();
     out.extend_from_slice(&rec);
     out.extend_from_slice(&in_file_name[ofs..]);
     if !ends_in_bz2(&out) {
@@ -256,13 +277,21 @@ fn main() {
     eprint_parts(&[b"bzip2recover 1.0.8: extracts blocks from damaged .bz2 files.\n"]);
 
     if argc != 2 {
-        eprint_parts(&[&prog_name, b": usage is `", &prog_name, b" damaged_file_name'.\n"]);
+        eprint_parts(&[
+            &prog_name,
+            b": usage is `",
+            &prog_name,
+            b" damaged_file_name'.\n",
+        ]);
         // sizeof(MaybeUInt64) == 8
         eprint_parts(&[b"\trestrictions on size of recovered file: None\n"]);
         exit(1);
     }
 
-    let arg1 = &argv[1][..argv[1].iter().position(|&c| c == 0).unwrap_or(argv[1].len())];
+    let arg1 = &argv[1][..argv[1]
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(argv[1].len())];
     if arg1.len() >= BZ_MAX_FILENAME - 20 {
         eprint_parts(&[
             &prog_name,
@@ -297,7 +326,9 @@ fn main() {
         let b = bs_get_bit(&mut bs_in);
         bits_read = bits_read.wrapping_add(1);
         if b == 2 {
-            if bits_read >= b_start[curr_block as usize] && (bits_read - b_start[curr_block as usize]) >= 40 {
+            if bits_read >= b_start[curr_block as usize]
+                && (bits_read - b_start[curr_block as usize]) >= 40
+            {
                 b_end[curr_block as usize] = bits_read - 1;
                 if curr_block > 0 {
                     eprint_parts(&[
@@ -328,7 +359,9 @@ fn main() {
             } else {
                 b_end[curr_block as usize] = 0;
             }
-            if curr_block > 0 && b_end[curr_block as usize].wrapping_sub(b_start[curr_block as usize]) >= 130 {
+            if curr_block > 0
+                && b_end[curr_block as usize].wrapping_sub(b_start[curr_block as usize]) >= 130
+            {
                 eprint_parts(&[
                     b"   block ",
                     (rb_ctr + 1).to_string().as_bytes(),
@@ -356,7 +389,10 @@ fn main() {
     // identified blocks run from 1 to rbCtr inclusive.
 
     if rb_ctr < 1 {
-        eprint_parts(&[&prog_name, b": sorry, I couldn't find any block boundaries.\n"]);
+        eprint_parts(&[
+            &prog_name,
+            b": sorry, I couldn't find any block boundaries.\n",
+        ]);
         exit(1);
     }
 
@@ -453,7 +489,10 @@ mod tests {
     #[test]
     fn out_names() {
         assert_eq!(out_file_name(b"file.bz2", 0), b"rec00001file.bz2");
-        assert_eq!(out_file_name(b"dir/sub/file.bz2", 11), b"dir/sub/rec00012file.bz2");
+        assert_eq!(
+            out_file_name(b"dir/sub/file.bz2", 11),
+            b"dir/sub/rec00012file.bz2"
+        );
         assert_eq!(out_file_name(b"file", 0), b"rec00001file.bz2");
         assert_eq!(out_file_name(b"a/b", 123456), b"a/rec123457b.bz2");
         assert_eq!(out_file_name(b"x/.bz2", 0), b"x/rec00001.bz2");

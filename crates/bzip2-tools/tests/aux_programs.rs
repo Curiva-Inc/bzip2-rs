@@ -34,7 +34,11 @@ fn mk251_is_identical() {
 
 fn rec(case: Case) -> Outcome {
     // argv[0] appears in the messages, so both programs get the same arg0 (see `Case::arg0`).
-    compare(&bzip2_oracle::bin::bzip2recover(), std::path::Path::new(env!("CARGO_BIN_EXE_bzip2recover")), &case)
+    compare(
+        &bzip2_oracle::bin::bzip2recover(),
+        std::path::Path::new(env!("CARGO_BIN_EXE_bzip2recover")),
+        &case,
+    )
 }
 
 fn sample(n: &str) -> Vec<u8> {
@@ -59,7 +63,10 @@ fn recover_multiblock_and_damaged() {
     assert_eq!(o.code, Some(0));
     let mut bad = z.clone();
     bad[z.len() / 2] ^= 0x44;
-    rec(Case::new(&["dir/../m.bz2"]).arg0("bzip2recover").pre(Pre::Dir("dir")).file("m.bz2", &bad));
+    rec(Case::new(&["dir/../m.bz2"])
+        .arg0("bzip2recover")
+        .pre(Pre::Dir("dir"))
+        .file("m.bz2", &bad));
 }
 
 #[test]
@@ -67,7 +74,9 @@ fn recover_error_paths() {
     rec(Case::new(&[]).arg0("bzip2recover"));
     rec(Case::new(&["a", "b"]).arg0("bzip2recover"));
     rec(Case::new(&["missing.bz2"]).arg0("bzip2recover"));
-    rec(Case::new(&["t"]).arg0("bzip2recover").file("t", b"no blocks in here at all"));
+    rec(Case::new(&["t"])
+        .arg0("bzip2recover")
+        .file("t", b"no blocks in here at all"));
     let long: &'static str = Box::leak("x".repeat(1985).into_boxed_str());
     rec(Case::new(&[long]).arg0("bzip2recover"));
 }
@@ -76,7 +85,13 @@ fn recover_error_paths() {
 fn bzip2_flag_errors_need_no_codec() {
     let c = bzip2_oracle::bin::bzip2();
     let r = std::path::PathBuf::from(env!("CARGO_BIN_EXE_bzip2"));
-    for args in [vec!["-h"], vec!["-x"], vec!["--bogus"], vec!["-t", "-c", "f"], vec!["nope"]] {
+    for args in [
+        vec!["-h"],
+        vec!["-x"],
+        vec!["--bogus"],
+        vec!["-t", "-c", "f"],
+        vec!["nope"],
+    ] {
         let args: Vec<&'static str> = args;
         compare(&c, &r, &Case::new(&args).file("f", b"x"));
     }
@@ -84,8 +99,22 @@ fn bzip2_flag_errors_need_no_codec() {
 
 #[test]
 fn unzcrash_small_file() {
-    let case = Case::new(&["f"]).arg0("unzcrash").file("f", &sample_text(40, 4));
-    compare(&bzip2_oracle::bin::unzcrash(), std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")), &case);
-    compare(&bzip2_oracle::bin::unzcrash(), std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")), &Case::new(&[]));
-    compare(&bzip2_oracle::bin::unzcrash(), std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")), &Case::new(&["nofile"]));
+    let case = Case::new(&["f"])
+        .arg0("unzcrash")
+        .file("f", &sample_text(40, 4));
+    compare(
+        &bzip2_oracle::bin::unzcrash(),
+        std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")),
+        &case,
+    );
+    compare(
+        &bzip2_oracle::bin::unzcrash(),
+        std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")),
+        &Case::new(&[]),
+    );
+    compare(
+        &bzip2_oracle::bin::unzcrash(),
+        std::path::Path::new(env!("CARGO_BIN_EXE_unzcrash")),
+        &Case::new(&["nofile"]),
+    );
 }

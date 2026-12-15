@@ -32,7 +32,12 @@ fn main() {
     // SAFETY: srandom/random/setbuffer are plain libc calls; BUF is a static used only as stdout's buffer.
     unsafe {
         srandom(1);
-        libc::setvbuf(c_stdout(), std::ptr::addr_of_mut!(BUF) as *mut libc::c_char, libc::_IOFBF, N_BUF);
+        libc::setvbuf(
+            c_stdout(),
+            std::ptr::addr_of_mut!(BUF) as *mut libc::c_char,
+            libc::_IOFBF,
+            N_BUF,
+        );
     }
     let mut kk: i32 = 0;
     while kk < MEGABYTES * 515 {
