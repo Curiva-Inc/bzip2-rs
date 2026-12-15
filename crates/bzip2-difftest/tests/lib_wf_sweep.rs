@@ -5,16 +5,18 @@ use bzip2_difftest::corpus::{self, Sample};
 use bzip2_difftest::*;
 
 fn inputs() -> Vec<Sample> {
-    let mut v = corpus::fallback_triggers();
-    v.push(Sample {
-        name: "text-60000".into(),
-        data: corpus::text(77, 60000),
-    });
-    v.push(Sample {
-        name: "periodic-2-40000".into(),
-        data: corpus::periodic(2, 40000),
-    });
-    v
+    let mk = |name: &str, data: Vec<u8>| Sample {
+        name: name.into(),
+        data,
+    };
+    vec![
+        mk(
+            "repeat-random-1000-120000",
+            corpus::repeated_random(811, 1000, 120000),
+        ),
+        mk("periodic-2-40000", corpus::periodic(2, 40000)),
+        mk("text-60000", corpus::text(77, 60000)),
+    ]
 }
 
 #[test]
