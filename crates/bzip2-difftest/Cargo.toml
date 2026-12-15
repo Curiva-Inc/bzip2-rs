@@ -4,6 +4,7 @@ description = "Differential tests of the Rust bzip2 port against the C original.
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]

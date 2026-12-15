@@ -4,6 +4,7 @@ description = "Rust port of libbz2 1.0.8 (compress, decompress, bzlib low- and h
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [dependencies]
