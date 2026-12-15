@@ -127,6 +127,8 @@ unsafe fn state_of<'a>(strm: *mut BzStream) -> Result<&'a mut State, c_int> {
     Ok(&mut *st)
 }
 
+// c_char is i8 or u8 depending on the target: the casts are needed on x86_64.
+#[allow(clippy::unnecessary_cast)]
 unsafe fn in_slice<'a>(p: *const c_char, n: c_uint) -> &'a [u8] {
     if p.is_null() || n == 0 {
         &[]
@@ -135,6 +137,7 @@ unsafe fn in_slice<'a>(p: *const c_char, n: c_uint) -> &'a [u8] {
     }
 }
 
+#[allow(clippy::unnecessary_cast)]
 unsafe fn out_slice<'a>(p: *mut c_char, n: c_uint) -> &'a mut [u8] {
     if p.is_null() || n == 0 {
         &mut []
