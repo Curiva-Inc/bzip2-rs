@@ -6,14 +6,16 @@ use std::time::Duration;
 
 #[test]
 fn spewg_full_output_matches() {
-    let n = compare_stream(Tool::SpewG, &[], Duration::from_secs(120)).unwrap_or_else(|e| panic!("{e}"));
+    let n = compare_stream(Tool::SpewG, &[], Duration::from_secs(120))
+        .unwrap_or_else(|e| panic!("{e}"));
     println!("spewG: {n} bytes compared identical (full output)");
     assert!(n > 1_000_000_000, "spewG produced only {n} bytes");
 }
 
 #[test]
 fn mk251_full_output_matches() {
-    let n = compare_stream(Tool::Mk251, &[], Duration::from_secs(120)).unwrap_or_else(|e| panic!("{e}"));
+    let n = compare_stream(Tool::Mk251, &[], Duration::from_secs(120))
+        .unwrap_or_else(|e| panic!("{e}"));
     println!("mk251: {n} bytes compared identical (full output)");
     assert!(n > 40_000_000, "mk251 produced only {n} bytes");
 }
@@ -29,7 +31,12 @@ fn unzcrash_matches_on_small_samples() {
         ("random 150", gen_random(150, 3)),
         ("zeros 300", vec![0; 300]),
     ] {
-        cases.push(Case::new(Tool::Unzcrash, format!("unzcrash {l}")).args(&["sample"]).file("sample", d).timeout(60));
+        cases.push(
+            Case::new(Tool::Unzcrash, format!("unzcrash {l}"))
+                .args(&["sample"])
+                .file("sample", d)
+                .timeout(60),
+        );
     }
     cases.push(Case::new(Tool::Unzcrash, "unzcrash no args"));
     cases.push(Case::new(Tool::Unzcrash, "unzcrash two args").args(&["a", "b"]));

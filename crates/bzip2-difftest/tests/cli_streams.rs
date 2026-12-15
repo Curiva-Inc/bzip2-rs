@@ -5,13 +5,37 @@ use bzip2_difftest::cli::*;
 
 fn file_modes_full() -> Vec<Vec<&'static str>> {
     vec![
-        vec!["-t"], vec!["-tv"], vec!["-tvv"], vec!["-tq"], vec!["-d"], vec!["-dc"], vec!["-dcs"], vec!["-dk"],
-        vec!["-dkf"], vec!["-dcv"], vec!["-dcvv"], vec!["-ds"], vec!["-tvvv"], vec!["-dcq"], vec!["-df"],
+        vec!["-t"],
+        vec!["-tv"],
+        vec!["-tvv"],
+        vec!["-tq"],
+        vec!["-d"],
+        vec!["-dc"],
+        vec!["-dcs"],
+        vec!["-dk"],
+        vec!["-dkf"],
+        vec!["-dcv"],
+        vec!["-dcvv"],
+        vec!["-ds"],
+        vec!["-tvvv"],
+        vec!["-dcq"],
+        vec!["-df"],
     ]
 }
 
 fn stdin_modes_full() -> Vec<Vec<&'static str>> {
-    vec![vec!["-d"], vec!["-t"], vec!["-dc"], vec!["-ds"], vec!["-tvv"], vec!["-dv"], vec!["-tv", "-s"], vec!["-dq"], vec!["-cd"], vec![]]
+    vec![
+        vec!["-d"],
+        vec!["-t"],
+        vec!["-dc"],
+        vec!["-ds"],
+        vec!["-tvv"],
+        vec!["-dv"],
+        vec!["-tv", "-s"],
+        vec!["-dq"],
+        vec!["-cd"],
+        vec![],
+    ]
 }
 
 /// All mode combinations on `data`, as file `f.bz2` and as stdin.
@@ -21,10 +45,18 @@ fn full(label: &str, data: &[u8]) -> Vec<Case> {
     for m in file_modes_full() {
         let mut args = m.clone();
         args.push("f.bz2");
-        v.push(Case::bzip2(&args).label(format!("{label} file {}", args.join(" "))).file_arc("f.bz2", &d));
+        v.push(
+            Case::bzip2(&args)
+                .label(format!("{label} file {}", args.join(" ")))
+                .file_arc("f.bz2", &d),
+        );
     }
     for m in stdin_modes_full() {
-        v.push(Case::bzip2(&m).label(format!("{label} stdin {}", m.join(" "))).stdin_arc(&d));
+        v.push(
+            Case::bzip2(&m)
+                .label(format!("{label} stdin {}", m.join(" ")))
+                .stdin_arc(&d),
+        );
     }
     v
 }
@@ -32,10 +64,18 @@ fn full(label: &str, data: &[u8]) -> Vec<Case> {
 /// Reduced set for big sweeps.
 fn reduced(label: &str, data: &std::sync::Arc<[u8]>) -> Vec<Case> {
     vec![
-        Case::bzip2(&["-t", "f.bz2"]).label(format!("{label} file -t")).file_arc("f.bz2", data),
-        Case::bzip2(&["-dcs", "f.bz2"]).label(format!("{label} file -dcs")).file_arc("f.bz2", data),
-        Case::bzip2(&["-dc"]).label(format!("{label} stdin -dc")).stdin_arc(data),
-        Case::bzip2(&["-d", "f.bz2"]).label(format!("{label} file -d")).file_arc("f.bz2", data),
+        Case::bzip2(&["-t", "f.bz2"])
+            .label(format!("{label} file -t"))
+            .file_arc("f.bz2", data),
+        Case::bzip2(&["-dcs", "f.bz2"])
+            .label(format!("{label} file -dcs"))
+            .file_arc("f.bz2", data),
+        Case::bzip2(&["-dc"])
+            .label(format!("{label} stdin -dc"))
+            .stdin_arc(data),
+        Case::bzip2(&["-d", "f.bz2"])
+            .label(format!("{label} file -d"))
+            .file_arc("f.bz2", data),
     ]
 }
 
@@ -43,7 +83,12 @@ fn reduced(label: &str, data: &std::sync::Arc<[u8]>) -> Vec<Case> {
 fn good_streams_all_levels_and_samples() {
     let mut cases = Vec::new();
     for lvl in 1..=9 {
-        for (k, n) in [(Corpus::Text, 5000usize), (Corpus::Random, 1000), (Corpus::Runs, 30000), (Corpus::Zeros, 100_000)] {
+        for (k, n) in [
+            (Corpus::Text, 5000usize),
+            (Corpus::Random, 1000),
+            (Corpus::Runs, 30000),
+            (Corpus::Zeros, 100_000),
+        ] {
             let z = c_compress(&gen(k, n, lvl as u64), lvl);
             cases.extend(full(&format!("good L{lvl} {} {n}", k.name()), &z));
         }
@@ -57,8 +102,16 @@ fn good_streams_all_levels_and_samples() {
         cases.extend(full(n, &z));
         // the reference data compressed by the CLI itself, at several levels
         for lvl in ["-1", "-5", "-9", "-s"] {
-            cases.push(Case::bzip2(&["-c", lvl]).label(format!("compress {n}.ref {lvl}")).stdin(&r));
-            cases.push(Case::bzip2(&["-k", lvl, "x"]).label(format!("compress file {n}.ref {lvl}")).file("x", &r));
+            cases.push(
+                Case::bzip2(&["-c", lvl])
+                    .label(format!("compress {n}.ref {lvl}"))
+                    .stdin(&r),
+            );
+            cases.push(
+                Case::bzip2(&["-k", lvl, "x"])
+                    .label(format!("compress file {n}.ref {lvl}"))
+                    .file("x", &r),
+            );
         }
     }
     let st = run_table("good_streams_all_levels_and_samples", cases);
@@ -77,15 +130,29 @@ fn not_bzip2_and_bad_headers() {
         ("BZh1 only".into(), b"BZh1".to_vec()),
         ("BZh:".into(), b"BZh:".to_vec()),
         ("BZh9 + block magic".into(), b"BZh91AY&SY".to_vec()),
-        ("BZh9 + end magic".into(), b"BZh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00".to_vec()),
-        ("BZh9 + end magic bad crc".into(), b"BZh9\x17\x72\x45\x38\x50\x90\x12\x34\x56\x78".to_vec()),
+        (
+            "BZh9 + end magic".into(),
+            b"BZh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00".to_vec(),
+        ),
+        (
+            "BZh9 + end magic bad crc".into(),
+            b"BZh9\x17\x72\x45\x38\x50\x90\x12\x34\x56\x78".to_vec(),
+        ),
         ("BZ0".into(), b"BZ09".to_vec()),
-        ("bzh9".into(), b"bzh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00".to_vec()),
+        (
+            "bzh9".into(),
+            b"bzh9\x17\x72\x45\x38\x50\x90\x00\x00\x00\x00".to_vec(),
+        ),
         ("text".into(), b"hello, world\n".to_vec()),
         ("text long".into(), gen_text(5000, 3)),
         ("random".into(), gen_random(5000, 4)),
         ("zeros".into(), vec![0u8; 4096]),
-        ("gzip".into(), vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        (
+            "gzip".into(),
+            vec![
+                0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ],
+        ),
         ("starts with space".into(), b" BZh9".to_vec()),
         ("lots of BZh".into(), b"BZh9BZh9BZh9BZh9BZh9".to_vec()),
     ];
@@ -118,17 +185,41 @@ fn bit_and_byte_damage_at_every_position_of_a_small_stream() {
     let z = c_compress(&gen_text(100, 9), 9);
     let mut cases = Vec::new();
     for i in 0..z.len() {
-        for (name, x) in [("bit0", 0x01u8), ("bit7", 0x80), ("byte", 0xff), ("bit3", 0x08)] {
+        for (name, x) in [
+            ("bit0", 0x01u8),
+            ("bit7", 0x80),
+            ("byte", 0xff),
+            ("bit3", 0x08),
+        ] {
             let mut d = z.clone();
             d[i] ^= x;
             let d: std::sync::Arc<[u8]> = std::sync::Arc::from(d);
-            cases.push(Case::bzip2(&["-t", "f.bz2"]).label(format!("flip {name} @{i} -t")).file_arc("f.bz2", &d));
-            cases.push(Case::bzip2(&["-dc"]).label(format!("flip {name} @{i} stdin -dc")).stdin_arc(&d));
-            cases.push(Case::bzip2(&["-dcs", "f.bz2"]).label(format!("flip {name} @{i} -dcs")).file_arc("f.bz2", &d));
-            cases.push(Case::bzip2(&["-tvv", "f.bz2"]).label(format!("flip {name} @{i} -tvv")).file_arc("f.bz2", &d));
+            cases.push(
+                Case::bzip2(&["-t", "f.bz2"])
+                    .label(format!("flip {name} @{i} -t"))
+                    .file_arc("f.bz2", &d),
+            );
+            cases.push(
+                Case::bzip2(&["-dc"])
+                    .label(format!("flip {name} @{i} stdin -dc"))
+                    .stdin_arc(&d),
+            );
+            cases.push(
+                Case::bzip2(&["-dcs", "f.bz2"])
+                    .label(format!("flip {name} @{i} -dcs"))
+                    .file_arc("f.bz2", &d),
+            );
+            cases.push(
+                Case::bzip2(&["-tvv", "f.bz2"])
+                    .label(format!("flip {name} @{i} -tvv"))
+                    .file_arc("f.bz2", &d),
+            );
         }
     }
-    let st = run_table("bit_and_byte_damage_at_every_position_of_a_small_stream", cases);
+    let st = run_table(
+        "bit_and_byte_damage_at_every_position_of_a_small_stream",
+        cases,
+    );
     assert!(st.exit_nonzero > 600, "{st:?}");
 }
 
@@ -149,7 +240,9 @@ fn multi_block_streams_truncated_and_damaged() {
         cases.extend(reduced(&format!("mb trunc {n}/{}", z.len()), &d));
     }
     // damage: 50 random byte positions, plus every byte of the tail (end-of-stream magic and combined CRC)
-    let mut pos: Vec<usize> = (0..50).map(|_| rng.below(z.len() as u64) as usize).collect();
+    let mut pos: Vec<usize> = (0..50)
+        .map(|_| rng.below(z.len() as u64) as usize)
+        .collect();
     pos.extend(z.len() - 14..z.len());
     pos.extend(0..14);
     for i in pos {
@@ -255,18 +348,50 @@ fn test_and_decompress_large_inputs_small_mode() {
         let z = c_compress(&gen(k, n, 5), lvl);
         let d: std::sync::Arc<[u8]> = std::sync::Arc::from(z);
         let l = format!("large {} {n} L{lvl}", k.name());
-        for m in [&["-t"][..], &["-ts"], &["-dc"], &["-dcs"], &["-tvv"], &["-dcvv"], &["-tvvv", "-s"]] {
+        for m in [
+            &["-t"][..],
+            &["-ts"],
+            &["-dc"],
+            &["-dcs"],
+            &["-tvv"],
+            &["-dcvv"],
+            &["-tvvv", "-s"],
+        ] {
             let mut args = m.to_vec();
             args.push("f.bz2");
-            cases.push(Case::bzip2(&args).label(format!("{l} file {}", args.join(" "))).file_arc("f.bz2", &d));
+            cases.push(
+                Case::bzip2(&args)
+                    .label(format!("{l} file {}", args.join(" ")))
+                    .file_arc("f.bz2", &d),
+            );
         }
-        cases.push(Case::bzip2(&["-dc"]).label(format!("{l} stdin -dc")).stdin_arc(&d));
-        cases.push(Case::bzip2(&["-dcs"]).label(format!("{l} stdin -dcs")).stdin_arc(&d));
+        cases.push(
+            Case::bzip2(&["-dc"])
+                .label(format!("{l} stdin -dc"))
+                .stdin_arc(&d),
+        );
+        cases.push(
+            Case::bzip2(&["-dcs"])
+                .label(format!("{l} stdin -dcs"))
+                .stdin_arc(&d),
+        );
         // truncated big stream
         let t: std::sync::Arc<[u8]> = std::sync::Arc::from(&d[..d.len() * 2 / 3]);
-        cases.push(Case::bzip2(&["-dc"]).label(format!("{l} truncated 2/3 stdin -dc")).stdin_arc(&t));
-        cases.push(Case::bzip2(&["-t", "f.bz2"]).label(format!("{l} truncated 2/3 -t")).file_arc("f.bz2", &t));
-        cases.push(Case::bzip2(&["-d", "f.bz2"]).label(format!("{l} truncated 2/3 -d")).file_arc("f.bz2", &t));
+        cases.push(
+            Case::bzip2(&["-dc"])
+                .label(format!("{l} truncated 2/3 stdin -dc"))
+                .stdin_arc(&t),
+        );
+        cases.push(
+            Case::bzip2(&["-t", "f.bz2"])
+                .label(format!("{l} truncated 2/3 -t"))
+                .file_arc("f.bz2", &t),
+        );
+        cases.push(
+            Case::bzip2(&["-d", "f.bz2"])
+                .label(format!("{l} truncated 2/3 -d"))
+                .file_arc("f.bz2", &t),
+        );
     }
     run_table("test_and_decompress_large_inputs_small_mode", cases);
 }

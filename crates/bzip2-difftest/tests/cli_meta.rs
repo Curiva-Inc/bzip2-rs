@@ -31,12 +31,17 @@ fn harness_sees_the_c_program() {
         "bzip2: Can't open input file nofile: No such file or directory.\n"
     );
     // argv[0] and stdin
-    let o = check_c(&Case::new(Tool::Bzip2, "bzcat").argv0("bzcat").stdin(c_compress(&data, 1)));
+    let o = check_c(
+        &Case::new(Tool::Bzip2, "bzcat")
+            .argv0("bzcat")
+            .stdin(c_compress(&data, 1)),
+    );
     assert_eq!(o.stdout, data);
 }
 
 fn check_c(c: &Case) -> Outcome {
-    compare_sides(c, &Side::C, &Side::C).unwrap_or_else(|e| panic!("C vs C must be identical (flaky harness?)\n{e}"))
+    compare_sides(c, &Side::C, &Side::C)
+        .unwrap_or_else(|e| panic!("C vs C must be identical (flaky harness?)\n{e}"))
 }
 
 fn wrapper(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf {
@@ -50,7 +55,9 @@ fn wrapper(dir: &std::path::Path, name: &str, body: &str) -> std::path::PathBuf 
 fn comparator_accepts_identical_runs_repeatedly() {
     let data = text();
     for i in 0..20 {
-        let c = Case::bzip2(&["-v", "a"]).file("a", &data).label(format!("rep {i}"));
+        let c = Case::bzip2(&["-v", "a"])
+            .file("a", &data)
+            .label(format!("rep {i}"));
         check_c(&c);
     }
 }
@@ -63,37 +70,93 @@ fn comparator_fails_on_a_wrapper_that_changes_behaviour() {
     let data = text();
     let cases: Vec<(&str, std::path::PathBuf)> = vec![
         // keeps the input file: a file-set difference
-        ("keep", wrapper(&tmp, "w_keep", &format!("exec {} -k \"$@\"", cbin.display()))),
+        (
+            "keep",
+            wrapper(
+                &tmp,
+                "w_keep",
+                &format!("exec {} -k \"$@\"", cbin.display()),
+            ),
+        ),
         // different level: content difference
-        ("level", wrapper(&tmp, "w_level", &format!("exec {} \"$@\" -1", cbin.display()))),
+        (
+            "level",
+            wrapper(
+                &tmp,
+                "w_level",
+                &format!("exec {} \"$@\" -1", cbin.display()),
+            ),
+        ),
         // extra stderr noise
-        ("stderr", wrapper(&tmp, "w_stderr", &format!("echo hi >&2; exec {} \"$@\"", cbin.display()))),
+        (
+            "stderr",
+            wrapper(
+                &tmp,
+                "w_stderr",
+                &format!("echo hi >&2; exec {} \"$@\"", cbin.display()),
+            ),
+        ),
         // extra stdout
-        ("stdout", wrapper(&tmp, "w_stdout", &format!("echo hi; exec {} \"$@\"", cbin.display()))),
+        (
+            "stdout",
+            wrapper(
+                &tmp,
+                "w_stdout",
+                &format!("echo hi; exec {} \"$@\"", cbin.display()),
+            ),
+        ),
         // different exit status
-        ("status", wrapper(&tmp, "w_status", &format!("{} \"$@\"; exit 7", cbin.display()))),
+        (
+            "status",
+            wrapper(
+                &tmp,
+                "w_status",
+                &format!("{} \"$@\"; exit 7", cbin.display()),
+            ),
+        ),
         // different mode of the output
         (
             "mode",
-            wrapper(&tmp, "w_mode", &format!("{} \"$@\"; chmod 600 a.bz2 2>/dev/null; exit 0", cbin.display())),
+            wrapper(
+                &tmp,
+                "w_mode",
+                &format!(
+                    "{} \"$@\"; chmod 600 a.bz2 2>/dev/null; exit 0",
+                    cbin.display()
+                ),
+            ),
         ),
         // output mtime not preserved
         (
             "mtime",
-            wrapper(&tmp, "w_mtime", &format!("{} \"$@\"; touch a.bz2 2>/dev/null; exit 0", cbin.display())),
+            wrapper(
+                &tmp,
+                "w_mtime",
+                &format!("{} \"$@\"; touch a.bz2 2>/dev/null; exit 0", cbin.display()),
+            ),
         ),
         // extra file
         (
             "extra",
-            wrapper(&tmp, "w_extra", &format!("{} \"$@\"; echo x > extra; exit 0", cbin.display())),
+            wrapper(
+                &tmp,
+                "w_extra",
+                &format!("{} \"$@\"; echo x > extra; exit 0", cbin.display()),
+            ),
         ),
     ];
     for (name, exe) in &cases {
         let c = Case::bzip2(&["a"]).file("a", &data);
         let r = compare_sides(&c, &Side::C, &Side::Exe(exe.clone()));
-        assert!(r.is_err(), "comparator did NOT detect the '{name}' difference");
+        assert!(
+            r.is_err(),
+            "comparator did NOT detect the '{name}' difference"
+        );
         let rep = r.unwrap_err();
-        assert!(rep.contains("MISMATCH") && rep.contains("differences"), "report unreadable: {rep}");
+        assert!(
+            rep.contains("MISMATCH") && rep.contains("differences"),
+            "report unreadable: {rep}"
+        );
         println!("detected {name}:\n{rep}");
     }
     // and a transparent wrapper is accepted (the comparator is not simply always failing)
@@ -127,7 +190,9 @@ fn different_cases_yield_different_outcomes() {
     // mode of the preserved output
     let a = run_c(&Case::bzip2(&["a"]).file_mode("a", &data, 0o600));
     let b = run_c(&Case::bzip2(&["a"]).file_mode("a", &data, 0o644));
-    assert!(diff_outcomes(&a, &b).iter().any(|l| l.contains("mode 0600 vs 0644")));
+    assert!(diff_outcomes(&a, &b)
+        .iter()
+        .any(|l| l.contains("mode 0600 vs 0644")));
     // mtime preserved
     let a = run_c(&Case::bzip2(&["a"]).file_mtime("a", &data, 1_100_000_000));
     let b = run_c(&Case::bzip2(&["a"]).file_mtime("a", &data, 1_200_000_000));
@@ -136,11 +201,16 @@ fn different_cases_yield_different_outcomes() {
     let a = run_c(&Case::bzip2(&["nofile"]));
     let b = run_c(&Case::bzip2(&["--help"]));
     let d = diff_outcomes(&a, &b);
-    assert!(d.iter().any(|l| l.starts_with("status")) && d.iter().any(|l| l.starts_with("stderr")), "{d:?}");
+    assert!(
+        d.iter().any(|l| l.starts_with("status")) && d.iter().any(|l| l.starts_with("stderr")),
+        "{d:?}"
+    );
     // "now" mtime versus preserved mtime: -k keeps input
     let a = run_c(&Case::bzip2(&["-k", "a"]).file("a", &data));
     let b = run_c(&Case::bzip2(&["a"]).file("a", &data));
-    assert!(diff_outcomes(&a, &b).iter().any(|l| l.contains("only in A")));
+    assert!(diff_outcomes(&a, &b)
+        .iter()
+        .any(|l| l.contains("only in A")));
 }
 
 #[test]
@@ -151,19 +221,35 @@ fn snapshot_distinguishes_links_and_symlinks() {
     let hard = run(&base().hardlink("b", "a"), &Side::C);
     let sym = run(&base().symlink("b", "a"), &Side::C);
     let sym2 = run(&base().symlink("b", "c"), &Side::C);
-    assert!(diff_outcomes(&plain, &hard).iter().any(|l| l.contains("link count")));
-    assert!(diff_outcomes(&plain, &sym).iter().any(|l| l.contains("kind")));
-    assert!(diff_outcomes(&sym, &sym2).iter().any(|l| l.contains("kind")));
+    assert!(diff_outcomes(&plain, &hard)
+        .iter()
+        .any(|l| l.contains("link count")));
+    assert!(diff_outcomes(&plain, &sym)
+        .iter()
+        .any(|l| l.contains("kind")));
+    assert!(diff_outcomes(&sym, &sym2)
+        .iter()
+        .any(|l| l.contains("kind")));
     // hard-link grouping: a=b,c=d versus a=c,b=d
     let g1 = run(
-        &Case::bzip2(&["--help"]).file("a", &data).hardlink("b", "a").file("c", &data).hardlink("d", "c"),
+        &Case::bzip2(&["--help"])
+            .file("a", &data)
+            .hardlink("b", "a")
+            .file("c", &data)
+            .hardlink("d", "c"),
         &Side::C,
     );
     let g2 = run(
-        &Case::bzip2(&["--help"]).file("a", &data).hardlink("c", "a").file("b", &data).hardlink("d", "b"),
+        &Case::bzip2(&["--help"])
+            .file("a", &data)
+            .hardlink("c", "a")
+            .file("b", &data)
+            .hardlink("d", "b"),
         &Side::C,
     );
-    assert!(diff_outcomes(&g1, &g2).iter().any(|l| l.contains("hard-link group")));
+    assert!(diff_outcomes(&g1, &g2)
+        .iter()
+        .any(|l| l.contains("hard-link group")));
     // directory modes
     let d1 = run(&Case::bzip2(&["--help"]).dir_mode("d", 0o755), &Side::C);
     let d2 = run(&Case::bzip2(&["--help"]).dir_mode("d", 0o700), &Side::C);

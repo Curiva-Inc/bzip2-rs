@@ -15,7 +15,22 @@ fn compress_levels_against_block_boundaries() {
     let mut cases = Vec::new();
     for lvl in 1..=9usize {
         let b = 100_000 * lvl - 19;
-        let mut sizes = vec![0usize, 1, 2, 99, 100, 101, 981, 99_980, 99_981, 99_982, b - 1, b, b + 1, 2 * b + 7];
+        let mut sizes = vec![
+            0usize,
+            1,
+            2,
+            99,
+            100,
+            101,
+            981,
+            99_980,
+            99_981,
+            99_982,
+            b - 1,
+            b,
+            b + 1,
+            2 * b + 7,
+        ];
         if lvl <= 3 || lvl == 9 {
             sizes.push(1_500_000);
         }
@@ -29,14 +44,34 @@ fn compress_levels_against_block_boundaries() {
                 let d: Arc<[u8]> = Arc::from(gen(kind, n, (lvl * 1000 + n) as u64));
                 let l = format!("L{lvl} {} {n}", kind.name());
                 let flag = format!("-{lvl}");
-                cases.push(Case::bzip2(&["-c", &flag]).label(format!("{l} stdin -c")).stdin_arc(&d));
-                cases.push(Case::bzip2(&[&flag, "x"]).label(format!("{l} file")).file_arc("x", &d));
+                cases.push(
+                    Case::bzip2(&["-c", &flag])
+                        .label(format!("{l} stdin -c"))
+                        .stdin_arc(&d),
+                );
+                cases.push(
+                    Case::bzip2(&[&flag, "x"])
+                        .label(format!("{l} file"))
+                        .file_arc("x", &d),
+                );
                 if n % 2 == 0 {
                     // decompress what the C compressor made, both paths
                     let z: Arc<[u8]> = Arc::from(c_compress(&d, lvl as i32));
-                    cases.push(Case::bzip2(&["-dc"]).label(format!("{l} stdin -dc")).stdin_arc(&z));
-                    cases.push(Case::bzip2(&["-d", "x.bz2"]).label(format!("{l} file -d")).file_arc("x.bz2", &z));
-                    cases.push(Case::bzip2(&["-dcs", "x.bz2"]).label(format!("{l} file -dcs")).file_arc("x.bz2", &z));
+                    cases.push(
+                        Case::bzip2(&["-dc"])
+                            .label(format!("{l} stdin -dc"))
+                            .stdin_arc(&z),
+                    );
+                    cases.push(
+                        Case::bzip2(&["-d", "x.bz2"])
+                            .label(format!("{l} file -d"))
+                            .file_arc("x.bz2", &z),
+                    );
+                    cases.push(
+                        Case::bzip2(&["-dcs", "x.bz2"])
+                            .label(format!("{l} file -dcs"))
+                            .file_arc("x.bz2", &z),
+                    );
                 }
             }
         }
@@ -63,11 +98,32 @@ fn work_factor_options_on_repetitive_data() {
     ];
     for (l, d) in &datas {
         let d: Arc<[u8]> = Arc::from(d.as_slice());
-        for opt in ["--repetitive-fast", "--repetitive-best", "--exponential", "--fast", "--best", "-s", "-1", "-9"] {
-            cases.push(Case::bzip2(&["-c", opt]).label(format!("{l} {opt}")).stdin_arc(&d));
+        for opt in [
+            "--repetitive-fast",
+            "--repetitive-best",
+            "--exponential",
+            "--fast",
+            "--best",
+            "-s",
+            "-1",
+            "-9",
+        ] {
+            cases.push(
+                Case::bzip2(&["-c", opt])
+                    .label(format!("{l} {opt}"))
+                    .stdin_arc(&d),
+            );
         }
-        cases.push(Case::bzip2(&["-c", "-2", "--exponential"]).label(format!("{l} -2 --exponential")).stdin_arc(&d));
-        cases.push(Case::bzip2(&["-c", "--repetitive-fast", "-5", "-vv"]).label(format!("{l} rep-fast -5 -vv")).stdin_arc(&d));
+        cases.push(
+            Case::bzip2(&["-c", "-2", "--exponential"])
+                .label(format!("{l} -2 --exponential"))
+                .stdin_arc(&d),
+        );
+        cases.push(
+            Case::bzip2(&["-c", "--repetitive-fast", "-5", "-vv"])
+                .label(format!("{l} rep-fast -5 -vv"))
+                .stdin_arc(&d),
+        );
     }
     run_table("work_factor_options_on_repetitive_data", cases);
 }
@@ -90,40 +146,125 @@ fn verbose_ratio_line_and_block_messages() {
             ("exact ratio 1:1-ish", gen_random(10, 5)),
         ] {
             let dd: Arc<[u8]> = Arc::from(d.as_slice());
-            cases.push(Case::bzip2(&[v, "-1", "f"]).label(format!("compress {n} {v} file")).file_arc("f", &dd));
-            cases.push(Case::bzip2(&[v, "-1", "-k", "f"]).label(format!("compress {n} {v} -k file")).file_arc("f", &dd));
-            cases.push(Case::bzip2(&[v, "-1", "-c", "f"]).label(format!("compress {n} {v} -c file")).file_arc("f", &dd));
-            cases.push(Case::bzip2(&[v, "-1", "-c"]).label(format!("compress {n} {v} stdin")).stdin_arc(&dd));
-            cases.push(Case::bzip2(&[v, "-9", "-c"]).label(format!("compress {n} {v} -9 stdin")).stdin_arc(&dd));
-            cases.push(Case::bzip2(&[v, "-s", "f"]).label(format!("compress {n} {v} -s file")).file_arc("f", &dd));
+            cases.push(
+                Case::bzip2(&[v, "-1", "f"])
+                    .label(format!("compress {n} {v} file"))
+                    .file_arc("f", &dd),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-1", "-k", "f"])
+                    .label(format!("compress {n} {v} -k file"))
+                    .file_arc("f", &dd),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-1", "-c", "f"])
+                    .label(format!("compress {n} {v} -c file"))
+                    .file_arc("f", &dd),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-1", "-c"])
+                    .label(format!("compress {n} {v} stdin"))
+                    .stdin_arc(&dd),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-9", "-c"])
+                    .label(format!("compress {n} {v} -9 stdin"))
+                    .stdin_arc(&dd),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-s", "f"])
+                    .label(format!("compress {n} {v} -s file"))
+                    .file_arc("f", &dd),
+            );
             let zz: Arc<[u8]> = Arc::from(c_compress(&d, 4));
-            cases.push(Case::bzip2(&[v, "-d", "f.bz2"]).label(format!("decompress {n} {v} file")).file_arc("f.bz2", &zz));
-            cases.push(Case::bzip2(&[v, "-dc", "f.bz2"]).label(format!("decompress {n} {v} -c file")).file_arc("f.bz2", &zz));
-            cases.push(Case::bzip2(&[v, "-d"]).label(format!("decompress {n} {v} stdin")).stdin_arc(&zz));
-            cases.push(Case::bzip2(&[v, "-ds"]).label(format!("decompress {n} {v} -s stdin")).stdin_arc(&zz));
-            cases.push(Case::bzip2(&[v, "-t", "f.bz2"]).label(format!("test {n} {v} file")).file_arc("f.bz2", &zz));
-            cases.push(Case::bzip2(&[v, "-ts"]).label(format!("test {n} {v} -s stdin")).stdin_arc(&zz));
+            cases.push(
+                Case::bzip2(&[v, "-d", "f.bz2"])
+                    .label(format!("decompress {n} {v} file"))
+                    .file_arc("f.bz2", &zz),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-dc", "f.bz2"])
+                    .label(format!("decompress {n} {v} -c file"))
+                    .file_arc("f.bz2", &zz),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-d"])
+                    .label(format!("decompress {n} {v} stdin"))
+                    .stdin_arc(&zz),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-ds"])
+                    .label(format!("decompress {n} {v} -s stdin"))
+                    .stdin_arc(&zz),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-t", "f.bz2"])
+                    .label(format!("test {n} {v} file"))
+                    .file_arc("f.bz2", &zz),
+            );
+            cases.push(
+                Case::bzip2(&[v, "-ts"])
+                    .label(format!("test {n} {v} -s stdin"))
+                    .stdin_arc(&zz),
+            );
         }
         // several files in one run: the per-file lines and their padding
         cases.push(
-            Case::bzip2(&[v, "a", "bb", "a-much-longer-file-name-than-others", "cccccccccccccccccccccccccccccccccccccccccccccccc", "e"])
-                .label(format!("compress 5 files {v}"))
-                .file("a", &p).file("bb", &big).file("a-much-longer-file-name-than-others", b"")
-                .file("cccccccccccccccccccccccccccccccccccccccccccccccc", b"z").file("e", gen_runs(9999, 1)),
+            Case::bzip2(&[
+                v,
+                "a",
+                "bb",
+                "a-much-longer-file-name-than-others",
+                "cccccccccccccccccccccccccccccccccccccccccccccccc",
+                "e",
+            ])
+            .label(format!("compress 5 files {v}"))
+            .file("a", &p)
+            .file("bb", &big)
+            .file("a-much-longer-file-name-than-others", b"")
+            .file("cccccccccccccccccccccccccccccccccccccccccccccccc", b"z")
+            .file("e", gen_runs(9999, 1)),
         );
         cases.push(
-            Case::bzip2(&[v, "-d", "a.bz2", "bb.bz2", "a-much-longer-file-name-than-others.bz2"])
-                .label(format!("decompress 3 files {v}"))
-                .file("a.bz2", &z).file("bb.bz2", &zbig).file("a-much-longer-file-name-than-others.bz2", c_compress(b"", 9)),
+            Case::bzip2(&[
+                v,
+                "-d",
+                "a.bz2",
+                "bb.bz2",
+                "a-much-longer-file-name-than-others.bz2",
+            ])
+            .label(format!("decompress 3 files {v}"))
+            .file("a.bz2", &z)
+            .file("bb.bz2", &zbig)
+            .file(
+                "a-much-longer-file-name-than-others.bz2",
+                c_compress(b"", 9),
+            ),
         );
         // damaged streams: the error text after the verbose prefix
         let mut bad = zbig.clone();
         let n = bad.len();
         bad[n / 2] ^= 8;
-        cases.push(Case::bzip2(&[v, "-t", "bad.bz2"]).label(format!("test damaged {v}")).file("bad.bz2", &bad));
-        cases.push(Case::bzip2(&[v, "-d", "bad.bz2"]).label(format!("decompress damaged {v}")).file("bad.bz2", &bad));
-        cases.push(Case::bzip2(&[v, "-dc", "bad.bz2"]).label(format!("decompress -c damaged {v}")).file("bad.bz2", &bad));
-        cases.push(Case::bzip2(&[v, "-dc", "tr.bz2"]).label(format!("decompress truncated {v}")).file("tr.bz2", &zbig[..n - 5]));
+        cases.push(
+            Case::bzip2(&[v, "-t", "bad.bz2"])
+                .label(format!("test damaged {v}"))
+                .file("bad.bz2", &bad),
+        );
+        cases.push(
+            Case::bzip2(&[v, "-d", "bad.bz2"])
+                .label(format!("decompress damaged {v}"))
+                .file("bad.bz2", &bad),
+        );
+        cases.push(
+            Case::bzip2(&[v, "-dc", "bad.bz2"])
+                .label(format!("decompress -c damaged {v}"))
+                .file("bad.bz2", &bad),
+        );
+        cases.push(
+            Case::bzip2(&[v, "-dc", "tr.bz2"])
+                .label(format!("decompress truncated {v}"))
+                .file("tr.bz2", &zbig[..n - 5]),
+        );
     }
     let st = run_table("verbose_ratio_line_and_block_messages", cases);
     assert!(st.stderr_nonempty > 300, "{st:?}");
@@ -149,15 +290,35 @@ fn spewg_and_mk251_data_piped_through_the_cli() {
         v
     };
     let mut cases = Vec::new();
-    for (tool, n) in [(Tool::SpewG, 3_000_000usize), (Tool::Mk251, 3_000_000), (Tool::SpewG, 1_000_001)] {
+    for (tool, n) in [
+        (Tool::SpewG, 3_000_000usize),
+        (Tool::Mk251, 3_000_000),
+        (Tool::SpewG, 1_000_001),
+    ] {
         let d: Arc<[u8]> = Arc::from(take(tool, n));
         for opt in ["-1", "-9", "--exponential", "-s", "--repetitive-best"] {
-            cases.push(Case::bzip2(&["-c", opt]).label(format!("{} {n} {opt}", tool.name())).stdin_arc(&d));
+            cases.push(
+                Case::bzip2(&["-c", opt])
+                    .label(format!("{} {n} {opt}", tool.name()))
+                    .stdin_arc(&d),
+            );
         }
         let z: Arc<[u8]> = Arc::from(c_compress(&d, 9));
-        cases.push(Case::bzip2(&["-dc"]).label(format!("{} {n} -dc", tool.name())).stdin_arc(&z));
-        cases.push(Case::bzip2(&["-dcs"]).label(format!("{} {n} -dcs", tool.name())).stdin_arc(&z));
-        cases.push(Case::bzip2(&["-tvv", "f.bz2"]).label(format!("{} {n} -tvv", tool.name())).file_arc("f.bz2", &z));
+        cases.push(
+            Case::bzip2(&["-dc"])
+                .label(format!("{} {n} -dc", tool.name()))
+                .stdin_arc(&z),
+        );
+        cases.push(
+            Case::bzip2(&["-dcs"])
+                .label(format!("{} {n} -dcs", tool.name()))
+                .stdin_arc(&z),
+        );
+        cases.push(
+            Case::bzip2(&["-tvv", "f.bz2"])
+                .label(format!("{} {n} -tvv", tool.name()))
+                .file_arc("f.bz2", &z),
+        );
     }
     run_table("spewg_and_mk251_data_piped_through_the_cli", cases);
 }

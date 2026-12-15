@@ -152,7 +152,10 @@ fn rust_target_dir() -> PathBuf {
         }
         dir = d.parent();
     }
-    panic!("cannot find a `deps` or `build` directory above {}", exe.display());
+    panic!(
+        "cannot find a `deps` or `build` directory above {}",
+        exe.display()
+    );
 }
 
 fn ensure_rust_built() {
@@ -167,7 +170,10 @@ fn ensure_rust_built() {
             .arg(rust_target_dir())
             .status()
             .expect("cannot run cargo");
-        assert!(status.success(), "`cargo build --release -p bzip2-tools` failed");
+        assert!(
+            status.success(),
+            "`cargo build --release -p bzip2-tools` failed"
+        );
     });
 }
 
@@ -359,20 +365,39 @@ impl Case {
     fn describe(&self) -> String {
         let mut s = String::new();
         s.push_str(&format!("  tool:  {}\n", self.tool.name()));
-        s.push_str(&format!("  argv0: {:?}\n", self.argv0.as_deref().unwrap_or(self.tool.name())));
+        s.push_str(&format!(
+            "  argv0: {:?}\n",
+            self.argv0.as_deref().unwrap_or(self.tool.name())
+        ));
         let args: Vec<String> = self.args.iter().map(|a| fmt_arg(a)).collect();
         s.push_str(&format!("  args:  [{}]\n", args.join(", ")));
-        s.push_str(&format!("  env:   {:?} (environment otherwise cleared)\n", self.env));
-        s.push_str(&format!("  stdin: {} bytes{}\n", self.stdin.len(), preview(&self.stdin)));
+        s.push_str(&format!(
+            "  env:   {:?} (environment otherwise cleared)\n",
+            self.env
+        ));
+        s.push_str(&format!(
+            "  stdin: {} bytes{}\n",
+            self.stdin.len(),
+            preview(&self.stdin)
+        ));
         for it in &self.setup {
             match it {
-                Item::File { path, data, mode, mtime } => s.push_str(&format!(
+                Item::File {
+                    path,
+                    data,
+                    mode,
+                    mtime,
+                } => s.push_str(&format!(
                     "  setup: file {path:?} {} bytes mode {mode:04o} mtime {mtime}{}\n",
                     data.len(),
                     preview(data)
                 )),
-                Item::Dir { path, mode } => s.push_str(&format!("  setup: dir {path:?} mode {mode:04o}\n")),
-                Item::Symlink { path, target } => s.push_str(&format!("  setup: symlink {path:?} -> {target:?}\n")),
+                Item::Dir { path, mode } => {
+                    s.push_str(&format!("  setup: dir {path:?} mode {mode:04o}\n"))
+                }
+                Item::Symlink { path, target } => {
+                    s.push_str(&format!("  setup: symlink {path:?} -> {target:?}\n"))
+                }
                 Item::Hardlink { path, existing } => {
                     s.push_str(&format!("  setup: hardlink {path:?} = {existing:?}\n"))
                 }
@@ -385,7 +410,11 @@ impl Case {
 fn fmt_arg(a: &OsString) -> String {
     let b = a.as_bytes();
     if b.len() > 120 {
-        format!("{:?}...({} bytes)", String::from_utf8_lossy(&b[..60]), b.len())
+        format!(
+            "{:?}...({} bytes)",
+            String::from_utf8_lossy(&b[..60]),
+            b.len()
+        )
     } else {
         format!("{:?}", String::from_utf8_lossy(b))
     }
@@ -396,7 +425,11 @@ fn preview(d: &[u8]) -> String {
         return String::new();
     }
     let n = d.len().min(24);
-    format!("  [{}{}]", esc(&d[..n]), if d.len() > n { "..." } else { "" })
+    format!(
+        "  [{}{}]",
+        esc(&d[..n]),
+        if d.len() > n { "..." } else { "" }
+    )
 }
 
 fn esc(b: &[u8]) -> String {
@@ -468,7 +501,9 @@ fn walk(root: &Path, dir: &Path, start_secs: i64, out: &mut BTreeMap<String, (En
     let mut names: Vec<_> = rd.flatten().map(|e| e.path()).collect();
     names.sort();
     for p in names {
-        let Ok(md) = fs::symlink_metadata(&p) else { continue };
+        let Ok(md) = fs::symlink_metadata(&p) else {
+            continue;
+        };
         let rel = p.strip_prefix(root).unwrap().to_string_lossy().into_owned();
         let ft = md.file_type();
         let mut e = Entry {
@@ -564,15 +599,22 @@ fn apply_setup(root: &Path, items: &[Item]) {
     let mut dir_modes: Vec<(PathBuf, u32)> = Vec::new();
     for it in items {
         match it {
-            Item::File { path, data, mode, mtime } => {
+            Item::File {
+                path,
+                data,
+                mode,
+                mtime,
+            } => {
                 let p = root.join(path);
                 if let Some(par) = p.parent() {
                     fs::create_dir_all(par).unwrap();
                 }
-                let mut f = fs::File::create(&p).unwrap_or_else(|e| panic!("setup file {path}: {e}"));
+                let mut f =
+                    fs::File::create(&p).unwrap_or_else(|e| panic!("setup file {path}: {e}"));
                 f.write_all(data).unwrap();
                 let t = UNIX_EPOCH + Duration::from_secs(*mtime as u64);
-                f.set_times(fs::FileTimes::new().set_accessed(t).set_modified(t)).unwrap();
+                f.set_times(fs::FileTimes::new().set_accessed(t).set_modified(t))
+                    .unwrap();
                 drop(f);
                 fs::set_permissions(&p, fs::Permissions::from_mode(*mode)).unwrap();
             }
@@ -618,7 +660,10 @@ fn replace_all(hay: &[u8], needle: &[u8], with: &[u8]) -> Vec<u8> {
 }
 
 fn now_secs() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() as i64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
 }
 
 /// Run one case on one side in a fresh temporary directory.
@@ -642,7 +687,10 @@ pub fn run(case: &Case, side: &Side) -> Outcome {
         .stdin(Stdio::piped())
         .stderr(Stdio::piped());
     if case.stdout_dev_full {
-        let full = fs::OpenOptions::new().write(true).open("/dev/full").expect("open /dev/full");
+        let full = fs::OpenOptions::new()
+            .write(true)
+            .open("/dev/full")
+            .expect("open /dev/full");
         cmd.stdout(Stdio::from(full));
     } else {
         cmd.stdout(Stdio::piped());
@@ -694,7 +742,9 @@ pub fn run(case: &Case, side: &Side) -> Outcome {
         if let Some(i) = &case.interrupt {
             if !sent {
                 let file_ok = match &i.wait_file_nonempty {
-                    Some(f) => fs::metadata(root.join(f)).map(|m| m.len() > 0).unwrap_or(false),
+                    Some(f) => fs::metadata(root.join(f))
+                        .map(|m| m.len() > 0)
+                        .unwrap_or(false),
                     None => true,
                 };
                 if file_ok && counter.load(Ordering::SeqCst) >= i.wait_stdout_bytes {
@@ -744,7 +794,11 @@ pub fn diff_bytes(a: &[u8], b: &[u8]) -> String {
     if a == b {
         return String::new();
     }
-    let first = a.iter().zip(b.iter()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+    let first = a
+        .iter()
+        .zip(b.iter())
+        .position(|(x, y)| x != y)
+        .unwrap_or(a.len().min(b.len()));
     let lo = first.saturating_sub(24);
     let ctx = |d: &[u8]| -> String {
         let hi = (first + 40).min(d.len());
@@ -762,7 +816,11 @@ pub fn diff_bytes(a: &[u8], b: &[u8]) -> String {
         ctx(b)
     );
     if a.len() <= 3000 && b.len() <= 3000 {
-        s.push_str(&format!("\n        A full: {:?}\n        B full: {:?}", esc(a), esc(b)));
+        s.push_str(&format!(
+            "\n        A full: {:?}\n        B full: {:?}",
+            esc(a),
+            esc(b)
+        ));
     }
     s
 }
@@ -791,8 +849,16 @@ pub fn diff_snapshots(a: &Snapshot, b: &Snapshot) -> Vec<String> {
     paths.dedup();
     for p in paths {
         match (a.get(p), b.get(p)) {
-            (Some(x), None) => out.push(format!("path {p:?}: only in A ({:?}, {} bytes)", x.kind, x.data.len())),
-            (None, Some(y)) => out.push(format!("path {p:?}: only in B ({:?}, {} bytes)", y.kind, y.data.len())),
+            (Some(x), None) => out.push(format!(
+                "path {p:?}: only in A ({:?}, {} bytes)",
+                x.kind,
+                x.data.len()
+            )),
+            (None, Some(y)) => out.push(format!(
+                "path {p:?}: only in B ({:?}, {} bytes)",
+                y.kind,
+                y.data.len()
+            )),
             (Some(x), Some(y)) => {
                 if x == y {
                     continue;
@@ -807,13 +873,23 @@ pub fn diff_snapshots(a: &Snapshot, b: &Snapshot) -> Vec<String> {
                     out.push(format!("path {p:?}: link count {} vs {}", x.nlink, y.nlink));
                 }
                 if x.group != y.group {
-                    out.push(format!("path {p:?}: hard-link group {:?} vs {:?}", x.group, y.group));
+                    out.push(format!(
+                        "path {p:?}: hard-link group {:?} vs {:?}",
+                        x.group, y.group
+                    ));
                 }
                 if x.mtime != y.mtime {
-                    out.push(format!("path {p:?}: mtime {} vs {}", fmt_mtime(&x.mtime), fmt_mtime(&y.mtime)));
+                    out.push(format!(
+                        "path {p:?}: mtime {} vs {}",
+                        fmt_mtime(&x.mtime),
+                        fmt_mtime(&y.mtime)
+                    ));
                 }
                 if x.data != y.data {
-                    out.push(format!("path {p:?}: contents differ: {}", diff_bytes(&x.data, &y.data)));
+                    out.push(format!(
+                        "path {p:?}: contents differ: {}",
+                        diff_bytes(&x.data, &y.data)
+                    ));
                 }
             }
             (None, None) => unreachable!(),
@@ -826,7 +902,11 @@ pub fn diff_snapshots(a: &Snapshot, b: &Snapshot) -> Vec<String> {
 pub fn diff_outcomes(a: &Outcome, b: &Outcome) -> Vec<String> {
     let mut out = Vec::new();
     if a.status != b.status {
-        out.push(format!("status: A {} vs B {}", fmt_status(&a.status), fmt_status(&b.status)));
+        out.push(format!(
+            "status: A {} vs B {}",
+            fmt_status(&a.status),
+            fmt_status(&b.status)
+        ));
     }
     if a.stdout != b.stdout {
         out.push(format!("stdout: {}", diff_bytes(&a.stdout, &b.stdout)));
@@ -839,7 +919,12 @@ pub fn diff_outcomes(a: &Outcome, b: &Outcome) -> Vec<String> {
 }
 
 fn report(case: &Case, a: &Side, b: &Side, diffs: &[String]) -> String {
-    let mut s = format!("MISMATCH [{}]\n  A = {}   B = {}\n", case.label, a.name(), b.name());
+    let mut s = format!(
+        "MISMATCH [{}]\n  A = {}   B = {}\n",
+        case.label,
+        a.name(),
+        b.name()
+    );
     s.push_str(&case.describe());
     s.push_str("  differences:\n");
     for d in diffs {
@@ -922,7 +1007,9 @@ pub fn run_table_collect(name: &str, cases: Vec<Case>) -> TableResult {
     let failures: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let stats = Mutex::new(Stats::default());
     let outcomes: Mutex<Vec<Option<Outcome>>> = Mutex::new(vec![None; n]);
-    let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .min(8);
     std::thread::scope(|s| {
         for _ in 0..workers {
             s.spawn(|| loop {
@@ -953,7 +1040,11 @@ pub fn run_table_collect(name: &str, cases: Vec<Case>) -> TableResult {
     });
     let stats = stats.into_inner().unwrap();
     let failures = failures.into_inner().unwrap();
-    let mode = if self_test() { " [SELF-TEST: Rust side = C binaries]" } else { "" };
+    let mode = if self_test() {
+        " [SELF-TEST: Rust side = C binaries]"
+    } else {
+        ""
+    };
     println!(
         "{name}: {n} cases{mode}; reference outcomes: {} exit 0, {} exit != 0, {} killed by signal, {} wrote stderr, {} wrote stdout; {} MISMATCHES",
         stats.exit0,
@@ -1070,7 +1161,11 @@ pub fn compare_stream(tool: Tool, args: &[&str], timeout: Duration) -> Result<u6
         let a = crx.recv().unwrap_or_default();
         let b = rrx.recv().unwrap_or_default();
         if a != b {
-            let first = a.iter().zip(b.iter()).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            let first = a
+                .iter()
+                .zip(b.iter())
+                .position(|(x, y)| x != y)
+                .unwrap_or(a.len().min(b.len()));
             problem = Some(format!(
                 "stdout differs at byte {}: C chunk {} bytes, Rust chunk {} bytes",
                 total + first as u64,
@@ -1111,7 +1206,11 @@ pub fn compare_stream(tool: Tool, args: &[&str], timeout: Duration) -> Result<u6
         None => Status::Exit(s.code().unwrap_or(-1)),
     };
     if st(&cs) != st(&rs) && diffs.is_empty() {
-        diffs.push(format!("status: C {} vs Rust {}", fmt_status(&st(&cs)), fmt_status(&st(&rs))));
+        diffs.push(format!(
+            "status: C {} vs Rust {}",
+            fmt_status(&st(&cs)),
+            fmt_status(&st(&rs))
+        ));
     }
     if cerr != rerr {
         diffs.push(format!("stderr: {}", diff_bytes(&cerr, &rerr)));
@@ -1258,7 +1357,13 @@ pub fn gen(kind: Corpus, len: usize, seed: u64) -> Vec<u8> {
 
 /// Compress with the C library (same output as `bzip2 -<level>`: work factor 30).
 pub fn c_compress(data: &[u8], level: i32) -> Vec<u8> {
-    let (r, v) = bzip2_oracle::buff_to_buff_compress(data, data.len() + data.len() / 100 + 1000, level, 0, 30);
+    let (r, v) = bzip2_oracle::buff_to_buff_compress(
+        data,
+        data.len() + data.len() / 100 + 1000,
+        level,
+        0,
+        30,
+    );
     assert_eq!(r, bzip2_oracle::BZ_OK, "C compress failed");
     v
 }
