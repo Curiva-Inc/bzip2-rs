@@ -107,7 +107,20 @@ fn setup(dir: &Path, pre: &[Pre]) {
             Pre::Times(n, s) => set_times(&dir.join(n), *s),
         }
     }
+    // Files without explicit times would get "now", which differs between the C and the Rust run whenever a second
+    // boundary falls between them. Pin them to a fixed old time so that "tool preserved the input's mtime" stays
+    // distinguishable from "tool wrote a fresh file" (snapshot() maps every recent mtime to -1).
+    for e in std::fs::read_dir(dir).unwrap() {
+        let e = e.unwrap();
+        let md = std::fs::symlink_metadata(e.path()).unwrap();
+        if md.is_file() && md.mtime() > FRESH {
+            set_times(&e.path(), 1_600_000_000);
+        }
+    }
 }
+
+/// mtimes above this are "created during the run"; they are compared as one value.
+const FRESH: i64 = 1_700_000_000;
 
 fn snapshot(dir: &Path) -> BTreeMap<String, (String, u32, i64, Vec<u8>)> {
     let mut m = BTreeMap::new();
@@ -129,7 +142,12 @@ fn snapshot(dir: &Path) -> BTreeMap<String, (String, u32, i64, Vec<u8>)> {
         };
         m.insert(
             name,
-            (kind.to_string(), md.mode() & 0o7777, md.mtime(), content),
+            (
+                kind.to_string(),
+                md.mode() & 0o7777,
+                if md.mtime() > FRESH { -1 } else { md.mtime() },
+                content,
+            ),
         );
     }
     m
