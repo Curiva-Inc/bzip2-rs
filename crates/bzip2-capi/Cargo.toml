@@ -4,6 +4,7 @@ description = "C ABI over the Rust bzip2 port: exports the whole of the original
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [lib]
