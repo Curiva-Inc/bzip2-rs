@@ -244,6 +244,8 @@ pub struct Case {
     pub setup: Vec<Item>,
     pub timeout: Duration,
     pub interrupt: Option<Interrupt>,
+    /// connect stdout to /dev/full (every write fails with ENOSPC) instead of a pipe
+    pub stdout_dev_full: bool,
 }
 
 impl Case {
@@ -258,6 +260,7 @@ impl Case {
             setup: Vec::new(),
             timeout: Duration::from_secs(120),
             interrupt: None,
+            stdout_dev_full: false,
         }
     }
     /// A `bzip2` case labelled with its own command line.
@@ -342,6 +345,10 @@ impl Case {
             path: path.to_string(),
             existing: existing.to_string(),
         });
+        self
+    }
+    pub fn stdout_dev_full(mut self) -> Case {
+        self.stdout_dev_full = true;
         self
     }
     pub fn interrupt(mut self, i: Interrupt) -> Case {
@@ -633,8 +640,13 @@ pub fn run(case: &Case, side: &Side) -> Outcome {
         .envs(case.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&root)
         .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if case.stdout_dev_full {
+        let full = fs::OpenOptions::new().write(true).open("/dev/full").expect("open /dev/full");
+        cmd.stdout(Stdio::from(full));
+    } else {
+        cmd.stdout(Stdio::piped());
+    }
     let mut child = cmd
         .spawn()
         .unwrap_or_else(|e| panic!("cannot spawn {}: {e}", exe.display()));
@@ -647,10 +659,11 @@ pub fn run(case: &Case, side: &Side) -> Outcome {
         let _ = stdin.write_all(&data);
     });
     let counter = Arc::new(AtomicUsize::new(0));
-    let mut so = child.stdout.take().unwrap();
+    let so = child.stdout.take();
     let c2 = counter.clone();
     let r_out = std::thread::spawn(move || {
         let mut v = Vec::new();
+        let Some(mut so) = so else { return v };
         let mut buf = vec![0u8; 1 << 16];
         loop {
             match so.read(&mut buf) {
@@ -876,13 +889,39 @@ pub struct Stats {
     pub stdout_nonempty: usize,
 }
 
-/// Run all cases (several worker threads), print the case count and statistics, and panic with the first reports if
-/// any case differs.  Returns the statistics.
-pub fn run_table(name: &str, cases: Vec<Case>) -> Stats {
+/// Result of [`run_table_collect`].
+pub struct TableResult {
+    pub stats: Stats,
+    /// the reference (C) outcome of every case that matched, in case order (`None` for mismatching cases)
+    pub outcomes: Vec<Option<Outcome>>,
+    pub failures: Vec<String>,
+}
+
+impl TableResult {
+    /// Panic with the first reports if any case mismatched.
+    pub fn assert_ok(&self, name: &str) {
+        if self.failures.is_empty() {
+            return;
+        }
+        let mut msg = format!("{name}: {} cases MISMATCH\n\n", self.failures.len());
+        for f in self.failures.iter().take(12) {
+            msg.push_str(f);
+            msg.push('\n');
+        }
+        if self.failures.len() > 12 {
+            msg.push_str(&format!("... and {} more\n", self.failures.len() - 12));
+        }
+        panic!("{msg}");
+    }
+}
+
+/// Run all cases on several worker threads, print the case count and statistics; never panics on a mismatch.
+pub fn run_table_collect(name: &str, cases: Vec<Case>) -> TableResult {
     let n = cases.len();
     let next = AtomicUsize::new(0);
     let failures: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let stats = Mutex::new(Stats::default());
+    let outcomes: Mutex<Vec<Option<Outcome>>> = Mutex::new(vec![None; n]);
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
     std::thread::scope(|s| {
         for _ in 0..workers {
@@ -902,6 +941,10 @@ pub fn run_table(name: &str, cases: Vec<Case>) -> Stats {
                         }
                         st.stderr_nonempty += usize::from(!o.stderr.is_empty());
                         st.stdout_nonempty += usize::from(!o.stdout.is_empty());
+                        drop(st);
+                        if KEEP_OUTCOMES.load(Ordering::SeqCst) {
+                            outcomes.lock().unwrap()[i] = Some(o);
+                        }
                     }
                     Err(e) => failures.lock().unwrap().push(e),
                 }
@@ -920,19 +963,28 @@ pub fn run_table(name: &str, cases: Vec<Case>) -> Stats {
         stats.stdout_nonempty,
         failures.len()
     );
-    if !failures.is_empty() {
-        let shown: Vec<&String> = failures.iter().take(12).collect();
-        let mut msg = format!("{name}: {} of {n} cases MISMATCH\n\n", failures.len());
-        for f in shown {
-            msg.push_str(f);
-            msg.push('\n');
-        }
-        if failures.len() > 12 {
-            msg.push_str(&format!("... and {} more\n", failures.len() - 12));
-        }
-        panic!("{msg}");
+    TableResult {
+        stats,
+        outcomes: outcomes.into_inner().unwrap(),
+        failures,
     }
-    stats
+}
+
+static KEEP_OUTCOMES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Like [`run_table_collect`] but keeps the reference outcomes (memory heavy: use for small tables only).
+pub fn run_table_keep(name: &str, cases: Vec<Case>) -> TableResult {
+    KEEP_OUTCOMES.store(true, Ordering::SeqCst);
+    let r = run_table_collect(name, cases);
+    KEEP_OUTCOMES.store(false, Ordering::SeqCst);
+    r
+}
+
+/// Run all cases, print the case count and statistics, and panic with the first reports if any case differs.
+pub fn run_table(name: &str, cases: Vec<Case>) -> Stats {
+    let r = run_table_collect(name, cases);
+    r.assert_ok(name);
+    r.stats
 }
 
 // ---------------------------------------------------------------------------------------------------------------
