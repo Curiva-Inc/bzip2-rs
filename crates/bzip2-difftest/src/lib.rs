@@ -1454,3 +1454,5 @@ pub mod fileapi {
     #[allow(unused)]
     fn _unused(_: *const c_char) {}
 }
+
+pub mod cli;
