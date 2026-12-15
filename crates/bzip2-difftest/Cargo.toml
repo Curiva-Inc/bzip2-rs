@@ -9,3 +9,7 @@ publish = false
 [dependencies]
 bzip2 = { path = "../bzip2" }
 bzip2-oracle = { path = "../bzip2-oracle" }
+
+[features]
+# Run the whole suite C-against-C (the "system under test" becomes the C oracle) to validate the harness itself.
+selftest-c = []
