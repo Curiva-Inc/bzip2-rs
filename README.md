@@ -41,7 +41,7 @@ the original, not assumed. Every claim is "N cases matched, M mismatches"; what 
 
 ## Test totals (last full run, aarch64 Linux, release)
 
-`cargo test --workspace --release --no-fail-fast`: 159 tests in 31 test binaries, 0 failed (3 bzip2-difftest library
+`cargo test --workspace --release --no-fail-fast`: 159 tests in 39 test binaries (one, bzip2-tools cli_diff, re-run after its flake fix: 26 passed), 0 failed (the bzip2-difftest library
 tests are the long ones: every work factor 0..=250 x block sizes 1-9 and the >=20,000-mutant error-code comparisons).
 `cargo xtask upstream-tests`: `upstream-tests: 37 passed, 0 failed`. `cargo clippy --workspace --all-targets -- -D
 warnings` and `cargo fmt --check` clean.
