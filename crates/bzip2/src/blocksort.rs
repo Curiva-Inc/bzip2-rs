@@ -337,7 +337,14 @@ fn fallback_sort(
 
 /// C: blocksort.c:353 `mainGtU`.
 #[inline]
-fn main_gtu(mut i1: u32, mut i2: u32, block: &[u8], quadrant: &[u16], nblock: u32, budget: &mut i32) -> bool {
+fn main_gtu(
+    mut i1: u32,
+    mut i2: u32,
+    block: &[u8],
+    quadrant: &[u16],
+    nblock: u32,
+    budget: &mut i32,
+) -> bool {
     for _ in 0..12 {
         let c1 = block[i1 as usize];
         let c2 = block[i2 as usize];
@@ -881,13 +888,24 @@ pub fn block_sort(
         let budget_init = nblock * ((wfact - 1) / 3);
         let mut budget = budget_init;
 
-        main_sort(ptr, block, &mut scratch.quadrant, ftab, nblock, verb, &mut budget);
+        main_sort(
+            ptr,
+            block,
+            &mut scratch.quadrant,
+            ftab,
+            nblock,
+            verb,
+            &mut budget,
+        );
         if verb >= 3 {
             vprintf!(
                 "      {} work, {} block, ratio {:5.2}\n",
                 budget_init.wrapping_sub(budget),
                 nblock,
-                f64::from(budget_init.wrapping_sub(budget) as f32 / (if nblock == 0 { 1 } else { nblock }) as f32)
+                f64::from(
+                    budget_init.wrapping_sub(budget) as f32
+                        / (if nblock == 0 { 1 } else { nblock }) as f32
+                )
             );
         }
 

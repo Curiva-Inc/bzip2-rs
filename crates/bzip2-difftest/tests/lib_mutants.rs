@@ -22,7 +22,11 @@ fn describe(m: &Mutant, small: i32, what: &str, d: String) -> String {
     format!(
         "mutant {} (base {}, {} bytes, starts {}) small={small} {what}: {d}",
         m.kind,
-        if m.base == usize::MAX { "none".to_string() } else { m.base.to_string() },
+        if m.base == usize::MAX {
+            "none".to_string()
+        } else {
+            m.base.to_string()
+        },
         m.data.len(),
         head.join(" ")
     )
@@ -34,15 +38,42 @@ fn mutants_generation_is_large_deterministic_and_varied() {
     let (_, b) = all_mutants();
     assert!(a.len() >= 20_000, "only {} mutants", a.len());
     assert_eq!(a.len(), b.len());
-    assert!(a.iter().zip(&b).all(|(x, y)| x.kind == y.kind && x.data == y.data));
+    assert!(a
+        .iter()
+        .zip(&b)
+        .all(|(x, y)| x.kind == y.kind && x.data == y.data));
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     for m in &a {
-        let k = m.kind.split(|c: char| !c.is_ascii_alphabetic() && c != '-').next().unwrap().to_string();
+        let k = m
+            .kind
+            .split(|c: char| !c.is_ascii_alphabetic() && c != '-')
+            .next()
+            .unwrap()
+            .to_string();
         *kinds.entry(k).or_default() += 1;
     }
     println!("mutant kinds: {kinds:?}");
-    for k in ["bitflip", "truncate", "header", "block-magic", "crc-byte", "blocksize-digit", "replace", "insert", "delete", "swap", "multiflip-", "scramble", "garbage", "garbage-with-header", "garbage-with-block-magic"] {
-        assert!(kinds.keys().any(|x| x == k), "no mutants of kind {k}: {kinds:?}");
+    for k in [
+        "bitflip",
+        "truncate",
+        "header",
+        "block-magic",
+        "crc-byte",
+        "blocksize-digit",
+        "replace",
+        "insert",
+        "delete",
+        "swap",
+        "multiflip-",
+        "scramble",
+        "garbage",
+        "garbage-with-header",
+        "garbage-with-block-magic",
+    ] {
+        assert!(
+            kinds.keys().any(|x| x == k),
+            "no mutants of kind {k}: {kinds:?}"
+        );
     }
 }
 
@@ -83,7 +114,10 @@ fn mutants_error_codes_and_progress_match_c() {
     });
     let counts = counts.into_inner().unwrap();
     let stream_counts = stream_counts.into_inner().unwrap();
-    println!("{} mutants; one-shot result codes (C, small=0):", mutants.len());
+    println!(
+        "{} mutants; one-shot result codes (C, small=0):",
+        mutants.len()
+    );
     for (k, v) in &counts {
         println!("  {k:24} {v}");
     }
@@ -92,8 +126,16 @@ fn mutants_error_codes_and_progress_match_c() {
         println!("  {k:24} {v}");
     }
     assert_no_mismatch("mutants", mutants.len(), &fails);
-    for code in ["BZ_DATA_ERROR", "BZ_DATA_ERROR_MAGIC", "BZ_UNEXPECTED_EOF", "BZ_OK"] {
-        assert!(counts.contains_key(code), "no mutant produced {code}; table: {counts:?}");
+    for code in [
+        "BZ_DATA_ERROR",
+        "BZ_DATA_ERROR_MAGIC",
+        "BZ_UNEXPECTED_EOF",
+        "BZ_OK",
+    ] {
+        assert!(
+            counts.contains_key(code),
+            "no mutant produced {code}; table: {counts:?}"
+        );
     }
     assert!(stream_counts.contains_key("BZ_STREAM_END") || stream_counts.contains_key("BZ_OK"));
 }
@@ -126,7 +168,12 @@ fn mutants_call_after_error_or_end() {
         for small in [0, 1] {
             for (ic, w) in [(1usize, 1usize), (usize::MAX, 4096)] {
                 if let Some(d) = compare_decomp(&m.data, small, ic, w, STREAM_CAP, true) {
-                    return Some(describe(m, small, &format!("extra call after end/error, in={ic} out={w}"), d));
+                    return Some(describe(
+                        m,
+                        small,
+                        &format!("extra call after end/error, in={ic} out={w}"),
+                        d,
+                    ));
                 }
             }
         }

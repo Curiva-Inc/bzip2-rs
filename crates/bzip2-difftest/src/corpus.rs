@@ -18,14 +18,114 @@ fn s(name: impl Into<String>, data: Vec<u8>) -> Sample {
 }
 
 const WORDS: &[&str] = &[
-    "the", "of", "and", "a", "to", "in", "is", "you", "that", "it", "he", "was", "for", "on", "are", "as", "with",
-    "his", "they", "I", "at", "be", "this", "have", "from", "or", "one", "had", "by", "word", "but", "not", "what",
-    "all", "were", "we", "when", "your", "can", "said", "there", "use", "an", "each", "which", "she", "do", "how",
-    "their", "if", "will", "up", "other", "about", "out", "many", "then", "them", "these", "so", "some", "her",
-    "would", "make", "like", "him", "into", "time", "has", "look", "two", "more", "write", "go", "see", "number",
-    "no", "way", "could", "people", "my", "than", "first", "water", "been", "call", "who", "oil", "its", "now",
-    "find", "long", "down", "day", "did", "get", "come", "made", "may", "part", "clinical", "trial", "patient",
-    "compression", "block", "entropy", "Huffman", "transform",
+    "the",
+    "of",
+    "and",
+    "a",
+    "to",
+    "in",
+    "is",
+    "you",
+    "that",
+    "it",
+    "he",
+    "was",
+    "for",
+    "on",
+    "are",
+    "as",
+    "with",
+    "his",
+    "they",
+    "I",
+    "at",
+    "be",
+    "this",
+    "have",
+    "from",
+    "or",
+    "one",
+    "had",
+    "by",
+    "word",
+    "but",
+    "not",
+    "what",
+    "all",
+    "were",
+    "we",
+    "when",
+    "your",
+    "can",
+    "said",
+    "there",
+    "use",
+    "an",
+    "each",
+    "which",
+    "she",
+    "do",
+    "how",
+    "their",
+    "if",
+    "will",
+    "up",
+    "other",
+    "about",
+    "out",
+    "many",
+    "then",
+    "them",
+    "these",
+    "so",
+    "some",
+    "her",
+    "would",
+    "make",
+    "like",
+    "him",
+    "into",
+    "time",
+    "has",
+    "look",
+    "two",
+    "more",
+    "write",
+    "go",
+    "see",
+    "number",
+    "no",
+    "way",
+    "could",
+    "people",
+    "my",
+    "than",
+    "first",
+    "water",
+    "been",
+    "call",
+    "who",
+    "oil",
+    "its",
+    "now",
+    "find",
+    "long",
+    "down",
+    "day",
+    "did",
+    "get",
+    "come",
+    "made",
+    "may",
+    "part",
+    "clinical",
+    "trial",
+    "patient",
+    "compression",
+    "block",
+    "entropy",
+    "Huffman",
+    "transform",
 ];
 
 /// English-like text of exactly `n` bytes.
@@ -135,7 +235,9 @@ pub fn edge_cases() -> Vec<Sample> {
         }
     }
     // longer runs around the 255+4 split points of RLE1
-    for n in [510, 511, 512, 514, 515, 516, 1000, 1019, 1020, 1021, 4096, 65536, 100000] {
+    for n in [
+        510, 511, 512, 514, 515, 516, 1000, 1019, 1020, 1021, 4096, 65536, 100000,
+    ] {
         v.push(s(format!("run-z-x{n}"), vec![b'z'; n]));
     }
     v
@@ -156,7 +258,9 @@ pub fn rle1_edges() -> Vec<Sample> {
     // runs of 4 and 5 interleaved with others
     v.push(s("rle1-all-concat", all));
     let mut d = Vec::new();
-    for r in [4usize, 5, 6, 255, 256, 257, 258, 259, 260, 261, 3, 2, 1, 8, 9] {
+    for r in [
+        4usize, 5, 6, 255, 256, 257, 258, 259, 260, 261, 3, 2, 1, 8, 9,
+    ] {
         d.extend(std::iter::repeat(0x55u8).take(r));
         d.push(0xAA);
     }
@@ -167,7 +271,10 @@ pub fn rle1_edges() -> Vec<Sample> {
 /// Plain mid-size inputs of every character.
 pub fn standard() -> Vec<Sample> {
     let mut v = Vec::new();
-    for (i, n) in [1usize, 2, 3, 10, 100, 1000, 5000, 20000, 70000].iter().enumerate() {
+    for (i, n) in [1usize, 2, 3, 10, 100, 1000, 5000, 20000, 70000]
+        .iter()
+        .enumerate()
+    {
         v.push(s(format!("random-{n}"), random_bytes(100 + i as u64, *n)));
         v.push(s(format!("text-{n}"), text(200 + i as u64, *n)));
     }
@@ -175,7 +282,10 @@ pub fn standard() -> Vec<Sample> {
         v.push(s(format!("periodic-{p}-30000"), periodic(p, 30000)));
     }
     for p in [2usize, 3, 7, 50, 1000] {
-        v.push(s(format!("repeat-random-{p}-40000"), repeated_random(300 + p as u64, p, 40000)));
+        v.push(s(
+            format!("repeat-random-{p}-40000"),
+            repeated_random(300 + p as u64, p, 40000),
+        ));
     }
     v.push(s("sorted-50000", sorted_bytes(400, 50000)));
     v.push(s("sorted-1000", sorted_bytes(401, 1000)));
@@ -198,7 +308,10 @@ pub fn block_boundary(bs: usize) -> Vec<Sample> {
     let mut v = Vec::new();
     for d in -3i64..=3 {
         let n = (cap as i64 + d) as usize;
-        v.push(s(format!("boundary-bs{bs}-{n}({d:+})"), no_runs(900 + bs as u64, n)));
+        v.push(s(
+            format!("boundary-bs{bs}-{n}({d:+})"),
+            no_runs(900 + bs as u64, n),
+        ));
     }
     v
 }
@@ -207,7 +320,15 @@ pub fn block_boundary(bs: usize) -> Vec<Sample> {
 pub fn oracle_files() -> Vec<Sample> {
     let dir: PathBuf = bzip2_oracle::source_dir();
     let mut v = Vec::new();
-    for f in ["sample1.ref", "sample2.ref", "sample3.ref", "words0", "words1", "words2", "words3"] {
+    for f in [
+        "sample1.ref",
+        "sample2.ref",
+        "sample3.ref",
+        "words0",
+        "words1",
+        "words2",
+        "words3",
+    ] {
         let p = dir.join(f);
         let data = std::fs::read(&p).unwrap_or_else(|e| panic!("reading {}: {e}", p.display()));
         v.push(s(f, data));
@@ -222,7 +343,10 @@ pub fn oracle_bz2() -> Vec<Sample> {
         .iter()
         .map(|f| {
             let p = dir.join(f);
-            s(*f, std::fs::read(&p).unwrap_or_else(|e| panic!("reading {}: {e}", p.display())))
+            s(
+                *f,
+                std::fs::read(&p).unwrap_or_else(|e| panic!("reading {}: {e}", p.display())),
+            )
         })
         .collect()
 }
@@ -250,10 +374,19 @@ pub fn fallback_triggers() -> Vec<Sample> {
     v.push(s("fallback-small-text-9000", text(800, 9000)));
     v.push(s("fallback-small-zeros-9999", vec![0u8; 9999]));
     for p in [2usize, 3, 7, 40] {
-        v.push(s(format!("fallback-periodic-{p}-60000"), periodic(p, 60000)));
+        v.push(s(
+            format!("fallback-periodic-{p}-60000"),
+            periodic(p, 60000),
+        ));
     }
-    v.push(s("fallback-repeat-random-50-80000", repeated_random(810, 50, 80000)));
-    v.push(s("fallback-repeat-random-1000-120000", repeated_random(811, 1000, 120000)));
+    v.push(s(
+        "fallback-repeat-random-50-80000",
+        repeated_random(810, 50, 80000),
+    ));
+    v.push(s(
+        "fallback-repeat-random-1000-120000",
+        repeated_random(811, 1000, 120000),
+    ));
     let chunk = text(812, 700);
     let mut rep = Vec::new();
     for _ in 0..150 {
@@ -298,7 +431,12 @@ pub fn matrix_subset() -> Vec<Sample> {
         pick("sample1.ref"),
         pick("words3"),
     ];
-    v.push(rle1_edges().into_iter().find(|x| x.name == "rle1-all-concat").unwrap());
+    v.push(
+        rle1_edges()
+            .into_iter()
+            .find(|x| x.name == "rle1-all-concat")
+            .unwrap(),
+    );
     v
 }
 
@@ -330,7 +468,11 @@ pub fn bz_crc32(data: &[u8]) -> u32 {
     for &b in data {
         crc ^= (b as u32) << 24;
         for _ in 0..8 {
-            crc = if crc & 0x8000_0000 != 0 { (crc << 1) ^ 0x04c1_1db7 } else { crc << 1 };
+            crc = if crc & 0x8000_0000 != 0 {
+                (crc << 1) ^ 0x04c1_1db7
+            } else {
+                crc << 1
+            };
         }
     }
     !crc
@@ -365,14 +507,20 @@ pub fn randomised_stream(seed: u64, n: usize, bs: i32) -> Option<(Vec<u8>, Vec<u
     let d = no_runs(seed, n);
     let mask = rand_mask(n);
     let b: Vec<u8> = d.iter().zip(&mask).map(|(x, m)| x ^ m).collect();
-    if b.windows(4).any(|w| w[0] == w[1] && w[1] == w[2] && w[2] == w[3]) {
+    if b.windows(4)
+        .any(|w| w[0] == w[1] && w[1] == w[2] && w[2] == w[3])
+    {
         return None;
     }
     let mut st = crate::c_compress(&b, bs, 30);
     let crc_b = bz_crc32(&b);
     let crc_d = bz_crc32(&d);
     // block header: "BZh9" + 48-bit magic + 32-bit CRC (bytes 10..14), then the randomised bit
-    assert_eq!(u32::from_be_bytes([st[10], st[11], st[12], st[13]]), crc_b, "unexpected block layout");
+    assert_eq!(
+        u32::from_be_bytes([st[10], st[11], st[12], st[13]]),
+        crc_b,
+        "unexpected block layout"
+    );
     st[10..14].copy_from_slice(&crc_d.to_be_bytes());
     assert_eq!(st[14] & 0x80, 0, "block was already randomised?");
     st[14] |= 0x80;

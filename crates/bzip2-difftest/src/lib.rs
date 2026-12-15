@@ -276,13 +276,7 @@ impl Api for CRef {
             )
         }
     }
-    fn b2b_decompress(
-        dest: &mut [u8],
-        dest_len: &mut u32,
-        src: &[u8],
-        small: i32,
-        v: i32,
-    ) -> i32 {
+    fn b2b_decompress(dest: &mut [u8], dest_len: &mut u32, src: &[u8], small: i32, v: i32) -> i32 {
         // SAFETY: as above.
         unsafe {
             c::ffi::BZ2_bzBuffToBuffDecompress(
@@ -317,13 +311,7 @@ impl Api for Rs {
     ) -> i32 {
         bzip2::buff_to_buff_compress(dest, dest_len, src, bs, v, wf)
     }
-    fn b2b_decompress(
-        dest: &mut [u8],
-        dest_len: &mut u32,
-        src: &[u8],
-        small: i32,
-        v: i32,
-    ) -> i32 {
+    fn b2b_decompress(dest: &mut [u8], dest_len: &mut u32, src: &[u8], small: i32, v: i32) -> i32 {
         bzip2::buff_to_buff_decompress(dest, dest_len, src, small, v)
     }
 }
@@ -401,7 +389,12 @@ pub fn compress_bound(n: usize) -> usize {
 /// Compress with the C original (convenience for building inputs of the decompress tests).
 pub fn c_compress(src: &[u8], bs: i32, wf: i32) -> Vec<u8> {
     let r = b2b_compress::<CRef>(src, compress_bound(src.len()), bs, 0, wf);
-    assert_eq!(r.ret, BZ_OK, "C oracle failed to compress {} bytes", src.len());
+    assert_eq!(
+        r.ret,
+        BZ_OK,
+        "C oracle failed to compress {} bytes",
+        src.len()
+    );
     r.output().to_vec()
 }
 
@@ -444,7 +437,11 @@ pub struct Trace {
 
 impl Trace {
     pub fn last_ret(&self) -> Option<i32> {
-        self.events.iter().rev().find(|e| e.kind == 0).map(|e| e.ret)
+        self.events
+            .iter()
+            .rev()
+            .find(|e| e.kind == 0)
+            .map(|e| e.ret)
     }
     /// The first difference between a reference and a system-under-test trace.
     pub fn diff(&self, sut: &Trace) -> Option<String> {
@@ -461,7 +458,10 @@ impl Trace {
         for i in 0..n {
             if self.events[i] != sut.events[i] {
                 let lo = i.saturating_sub(2);
-                let mut s = format!("call #{i} differs:\n  ref: {:?}\n  sut: {:?}\n  context (ref):", self.events[i], sut.events[i]);
+                let mut s = format!(
+                    "call #{i} differs:\n  ref: {:?}\n  sut: {:?}\n  context (ref):",
+                    self.events[i], sut.events[i]
+                );
                 for e in &self.events[lo..i] {
                     s.push_str(&format!("\n    {e:?}"));
                 }
@@ -480,7 +480,10 @@ impl Trace {
             return Some(d);
         }
         if self.pos != sut.pos {
-            return Some(format!("consumed input differs: ref {} vs sut {}", self.pos, sut.pos));
+            return Some(format!(
+                "consumed input differs: ref {} vs sut {}",
+                self.pos, sut.pos
+            ));
         }
         None
     }
@@ -511,7 +514,9 @@ impl Window {
         let h = fnv(FNV_INIT, &self.buf[..produced]);
         out.extend_from_slice(&self.buf[..produced]);
         let zone_end = win.min(produced + GUARD);
-        let clean = self.buf[produced..zone_end].iter().all(|&b| b == WIN_SENTINEL);
+        let clean = self.buf[produced..zone_end]
+            .iter()
+            .all(|&b| b == WIN_SENTINEL);
         for b in &mut self.buf[..zone_end] {
             *b = WIN_SENTINEL;
         }
@@ -526,10 +531,18 @@ const STALL_LIMIT: u32 = 8;
 #[derive(Clone, Copy, Debug)]
 pub enum COp {
     /// exactly one call
-    Call { action: i32, take: usize, win: usize },
+    Call {
+        action: i32,
+        take: usize,
+        win: usize,
+    },
     /// repeat the same call (re-offering what is left of the chunk) until it is complete: RUN until the chunk is
     /// consumed, FLUSH until BZ_RUN_OK, FINISH until BZ_STREAM_END (or an error, or a stall)
-    Pump { action: i32, take: usize, win: usize },
+    Pump {
+        action: i32,
+        take: usize,
+        win: usize,
+    },
     /// feed all remaining input in chunks of `take` with RUN pumps. `flush_mode`: 0 = never flush; 1 = every
     /// `flush_every` bytes the next chunk is sent with BZ_FLUSH instead of BZ_RUN; 2 = every `flush_every` bytes an
     /// extra empty BZ_FLUSH pump follows the chunk.
@@ -669,7 +682,11 @@ impl<'a, A: Api> CompDriver<'a, A> {
                 while self.pos < self.data.len() && self.t.events.len() <= MAX_EVENTS {
                     let before = self.pos;
                     let flush_now = flush_mode != 0 && flush_every > 0 && self.pos >= next_flush;
-                    let action = if flush_now && flush_mode == 1 { BZ_FLUSH } else { BZ_RUN };
+                    let action = if flush_now && flush_mode == 1 {
+                        BZ_FLUSH
+                    } else {
+                        BZ_RUN
+                    };
                     self.pump(action, take, win);
                     if flush_now {
                         next_flush = self.pos + flush_every;
@@ -900,7 +917,9 @@ pub fn compare_decomp(
     extra_after_end: bool,
 ) -> Option<String> {
     let r = run_decomp::<CRef>(data, 0, small, in_chunk, win, out_cap, extra_after_end);
-    let s = match catch(|| run_decomp::<Sut>(data, 0, small, in_chunk, win, out_cap, extra_after_end)) {
+    let s = match catch(|| {
+        run_decomp::<Sut>(data, 0, small, in_chunk, win, out_cap, extra_after_end)
+    }) {
         Ok(s) => s,
         Err(p) => return Some(format!("system under test panicked: {p}")),
     };
@@ -941,8 +960,16 @@ pub fn assert_no_mismatch(test: &str, total: usize, mismatches: &[String]) {
     if mismatches.is_empty() {
         return;
     }
-    let show = if std::env::var_os("BZ_DT_ALL").is_some() { usize::MAX } else { 8 };
-    let mut s = format!("{test}: {} mismatches in {total} cases; first {}:\n", mismatches.len(), mismatches.len().min(show));
+    let show = if std::env::var_os("BZ_DT_ALL").is_some() {
+        usize::MAX
+    } else {
+        8
+    };
+    let mut s = format!(
+        "{test}: {} mismatches in {total} cases; first {}:\n",
+        mismatches.len(),
+        mismatches.len().min(show)
+    );
     for m in mismatches.iter().take(show) {
         s.push_str(m);
         s.push('\n');
@@ -1001,7 +1028,9 @@ pub fn par_check<T: Sync>(items: &[T], f: impl Fn(&T) -> Option<String> + Sync) 
     use std::sync::Mutex;
     let next = AtomicUsize::new(0);
     let res: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
-    let nthreads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4);
+    let nthreads = std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(1, 4);
     std::thread::scope(|sc| {
         for _ in 0..nthreads {
             sc.spawn(|| loop {
@@ -1135,7 +1164,12 @@ pub mod fileapi {
         fn file_ferror(f: &Self::F) -> bool;
         fn file_feof_peek(f: &mut Self::F) -> bool;
         fn file_close(f: Self::F);
-        fn read_open(f: Self::F, v: i32, small: i32, unused: Option<&[u8]>) -> Result<Self::H, (i32, Self::F)>;
+        fn read_open(
+            f: Self::F,
+            v: i32,
+            small: i32,
+            unused: Option<&[u8]>,
+        ) -> Result<Self::H, (i32, Self::F)>;
         fn write_open(f: Self::F, bs: i32, v: i32, wf: i32) -> Result<Self::H, (i32, Self::F)>;
         fn read(h: &mut Self::H, buf: &mut [u8]) -> (i32, i32);
         fn write(h: &mut Self::H, buf: &[u8]) -> i32;
@@ -1190,7 +1224,12 @@ pub mod fileapi {
         fn file_close(f: CFile) {
             Stdio::fclose(f)
         }
-        fn read_open(f: CFile, v: i32, small: i32, unused: Option<&[u8]>) -> Result<CH, (i32, CFile)> {
+        fn read_open(
+            f: CFile,
+            v: i32,
+            small: i32,
+            unused: Option<&[u8]>,
+        ) -> Result<CH, (i32, CFile)> {
             let mut err: c_int = 0;
             let (up, un) = match unused {
                 Some(u) => (u.as_ptr() as *mut c_void, u.len() as c_int),
@@ -1217,13 +1256,27 @@ pub mod fileapi {
         fn read(h: &mut CH, buf: &mut [u8]) -> (i32, i32) {
             let mut err: c_int = 0;
             // SAFETY: valid handle and buffer.
-            let n = unsafe { c::ffi::BZ2_bzRead(&mut err, h.ptr, buf.as_mut_ptr() as *mut c_void, buf.len() as c_int) };
+            let n = unsafe {
+                c::ffi::BZ2_bzRead(
+                    &mut err,
+                    h.ptr,
+                    buf.as_mut_ptr() as *mut c_void,
+                    buf.len() as c_int,
+                )
+            };
             (err, n)
         }
         fn write(h: &mut CH, buf: &[u8]) -> i32 {
             let mut err: c_int = 0;
             // SAFETY: valid handle and buffer.
-            unsafe { c::ffi::BZ2_bzWrite(&mut err, h.ptr, buf.as_ptr() as *mut c_void, buf.len() as c_int) };
+            unsafe {
+                c::ffi::BZ2_bzWrite(
+                    &mut err,
+                    h.ptr,
+                    buf.as_ptr() as *mut c_void,
+                    buf.len() as c_int,
+                )
+            };
             err
         }
         fn read_get_unused(h: &mut CH) -> (i32, Vec<u8>) {
@@ -1254,8 +1307,21 @@ pub mod fileapi {
             let mut err: c_int = 0;
             let (mut il, mut ih, mut ol, mut oh): (c_uint, c_uint, c_uint, c_uint) = (0, 0, 0, 0);
             // SAFETY: valid handle; out-parameters valid.
-            unsafe { c::ffi::BZ2_bzWriteClose64(&mut err, h.ptr, abandon as c_int, &mut il, &mut ih, &mut ol, &mut oh) };
-            let (i, o) = (((ih as u64) << 32) | il as u64, ((oh as u64) << 32) | ol as u64);
+            unsafe {
+                c::ffi::BZ2_bzWriteClose64(
+                    &mut err,
+                    h.ptr,
+                    abandon as c_int,
+                    &mut il,
+                    &mut ih,
+                    &mut ol,
+                    &mut oh,
+                )
+            };
+            let (i, o) = (
+                ((ih as u64) << 32) | il as u64,
+                ((oh as u64) << 32) | ol as u64,
+            );
             if is_alive_after_write_close(err) {
                 (err, i, o, Err(h))
             } else {
@@ -1294,7 +1360,9 @@ pub mod fileapi {
         }
         fn bzread(h: &mut CH, buf: &mut [u8]) -> i32 {
             // SAFETY: valid handle and buffer.
-            unsafe { c::ffi::BZ2_bzread(h.ptr, buf.as_mut_ptr() as *mut c_void, buf.len() as c_int) }
+            unsafe {
+                c::ffi::BZ2_bzread(h.ptr, buf.as_mut_ptr() as *mut c_void, buf.len() as c_int)
+            }
         }
         fn bzwrite(h: &mut CH, buf: &[u8]) -> i32 {
             // SAFETY: valid handle and buffer.
@@ -1394,7 +1462,12 @@ pub mod fileapi {
         fn file_close(f: F) {
             f.fclose()
         }
-        fn read_open(f: F, v: i32, small: i32, unused: Option<&[u8]>) -> Result<BzFile<F>, (i32, F)> {
+        fn read_open(
+            f: F,
+            v: i32,
+            small: i32,
+            unused: Option<&[u8]>,
+        ) -> Result<BzFile<F>, (i32, F)> {
             BzFile::read_open(f, v, small, unused)
         }
         fn write_open(f: F, bs: i32, v: i32, wf: i32) -> Result<BzFile<F>, (i32, F)> {

@@ -5,7 +5,13 @@ use bzip2_difftest::*;
 
 fn run_group(test: &str, samples: &[Sample], bs: i32, wf: i32) {
     let fails = par_check(samples, |s| {
-        check_full_cycle(&s.data, bs, wf).map(|d| format!("input {:?} ({} bytes), bs={bs} wf={wf}: {d}", s.name, s.data.len()))
+        check_full_cycle(&s.data, bs, wf).map(|d| {
+            format!(
+                "input {:?} ({} bytes), bs={bs} wf={wf}: {d}",
+                s.name,
+                s.data.len()
+            )
+        })
     });
     assert_no_mismatch(test, samples.len(), &fails);
 }
@@ -15,24 +21,38 @@ fn corpus_is_deterministic_and_shaped() {
     let a = corpus::edge_cases();
     let b = corpus::edge_cases();
     assert_eq!(a.len(), b.len());
-    assert!(a.iter().zip(&b).all(|(x, y)| x.name == y.name && x.data == y.data));
+    assert!(a
+        .iter()
+        .zip(&b)
+        .all(|(x, y)| x.name == y.name && x.data == y.data));
     // empty, 1 byte, 256 single bytes, runs 1..=300 are all present
     assert!(a.iter().any(|s| s.data.is_empty()));
     for n in 1..=300usize {
-        assert!(a.iter().any(|s| s.name == format!("run-a-x{n}") && s.data.len() == n));
+        assert!(a
+            .iter()
+            .any(|s| s.name == format!("run-a-x{n}") && s.data.len() == n));
     }
     for b in 0..=255u8 {
         assert!(a.iter().any(|s| s.data == [b]));
     }
     assert_eq!(corpus::rle1_edges().len(), 252 + 2);
     for bs in 1..=9usize {
-        let sizes: Vec<usize> = corpus::block_boundary(bs).iter().map(|s| s.data.len()).collect();
+        let sizes: Vec<usize> = corpus::block_boundary(bs)
+            .iter()
+            .map(|s| s.data.len())
+            .collect();
         let cap = 100000 * bs - 19;
         assert_eq!(sizes, (cap - 3..=cap + 3).collect::<Vec<_>>());
     }
     assert!(corpus::large().iter().all(|s| s.data.len() >= 2_000_000));
     // names are unique within each group
-    for g in [corpus::edge_cases(), corpus::rle1_edges(), corpus::standard(), corpus::fallback_triggers(), corpus::oracle_files()] {
+    for g in [
+        corpus::edge_cases(),
+        corpus::rle1_edges(),
+        corpus::standard(),
+        corpus::fallback_triggers(),
+        corpus::oracle_files(),
+    ] {
         let mut n: Vec<&str> = g.iter().map(|s| s.name.as_str()).collect();
         n.sort_unstable();
         n.dedup();
@@ -73,7 +93,12 @@ fn corpus_oracle_files() {
     for (z, r) in corpus::oracle_bz2().iter().zip(refs.iter()) {
         for small in [0, 1] {
             let cap = r.data.len() + 10;
-            assert_eq!(check_b2b_decompress(&z.data, cap, small), None, "{}", z.name);
+            assert_eq!(
+                check_b2b_decompress(&z.data, cap, small),
+                None,
+                "{}",
+                z.name
+            );
             let s = b2b_decompress::<Sut>(&z.data, cap, small, 0);
             assert_eq!(s.ret, BZ_OK, "{}", z.name);
             assert_eq!(s.output(), &r.data[..], "{} small={small}", z.name);
@@ -126,7 +151,13 @@ fn corpus_large() {
     cases.push((5, 0, &large[3]));
     cases.push((9, 250, &large[1]));
     let fails = par_check(&cases, |(bs, wf, s)| {
-        check_full_cycle(&s.data, *bs, *wf).map(|d| format!("input {:?} ({} bytes) bs={bs} wf={wf}: {d}", s.name, s.data.len()))
+        check_full_cycle(&s.data, *bs, *wf).map(|d| {
+            format!(
+                "input {:?} ({} bytes) bs={bs} wf={wf}: {d}",
+                s.name,
+                s.data.len()
+            )
+        })
     });
     assert_no_mismatch("large", cases.len(), &fails);
 }
@@ -143,7 +174,8 @@ fn corpus_fallback_sort_low_work_factors() {
         }
     }
     let fails = par_check(&cases, |(bs, wf, s)| {
-        check_b2b_compress(&s.data, *bs, *wf).map(|d| format!("input {:?} bs={bs} wf={wf}: {d}", s.name))
+        check_b2b_compress(&s.data, *bs, *wf)
+            .map(|d| format!("input {:?} bs={bs} wf={wf}: {d}", s.name))
     });
     assert_no_mismatch("fallback_sort", cases.len(), &fails);
     // and the decode side of a few of them
@@ -158,7 +190,10 @@ fn corpus_randomised_blocks_decode() {
     // hand-built randomised blocks (see corpus::randomised_stream): C must decode them to the expected data, and the
     // system under test must match C in both `small` modes and every window pattern.
     let mut built = Vec::new();
-    for (i, n) in [1usize, 2, 5, 17, 100, 1000, 5000, 20000, 90000].iter().enumerate() {
+    for (i, n) in [1usize, 2, 5, 17, 100, 1000, 5000, 20000, 90000]
+        .iter()
+        .enumerate()
+    {
         let mut seed = 1000 + i as u64;
         let (st, expect) = loop {
             if let Some(x) = corpus::randomised_stream(seed, *n, 9) {
@@ -169,8 +204,15 @@ fn corpus_randomised_blocks_decode() {
         // validity of the construction, judged by the C original alone
         for small in [0, 1] {
             let r = b2b_decompress::<CRef>(&st, n + 10, small, 0);
-            assert_eq!(r.ret, BZ_OK, "C rejected the hand-built randomised stream n={n} small={small}");
-            assert_eq!(r.output(), &expect[..], "C decoded the randomised stream n={n} to unexpected data");
+            assert_eq!(
+                r.ret, BZ_OK,
+                "C rejected the hand-built randomised stream n={n} small={small}"
+            );
+            assert_eq!(
+                r.output(),
+                &expect[..],
+                "C decoded the randomised stream n={n} to unexpected data"
+            );
         }
         built.push((n, st, expect));
     }
@@ -186,7 +228,9 @@ fn corpus_randomised_blocks_decode() {
             }
             for (ic, w) in [(1usize, 1usize), (3, 7), (4096, 100), (usize::MAX, 1 << 20)] {
                 if let Some(d) = compare_decomp(st, small, ic, w.min(n + 10), 1 << 22, true) {
-                    fails.push(format!("randomised n={n} small={small} in={ic} win={w}: {d}"));
+                    fails.push(format!(
+                        "randomised n={n} small={small} in={ic} win={w}: {d}"
+                    ));
                 }
             }
         }

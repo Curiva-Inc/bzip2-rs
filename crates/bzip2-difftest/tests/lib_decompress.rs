@@ -44,8 +44,18 @@ fn big_streams() -> Vec<St> {
             plain: r.data,
         });
     }
-    v.push(st("multi-block-bs1-250000", corpus::periodic(7, 250_000), 1, 30));
-    v.push(st("multi-block-text-bs1-350000", corpus::text(62, 350_000), 1, 30));
+    v.push(st(
+        "multi-block-bs1-250000",
+        corpus::periodic(7, 250_000),
+        1,
+        30,
+    ));
+    v.push(st(
+        "multi-block-text-bs1-350000",
+        corpus::text(62, 350_000),
+        1,
+        30,
+    ));
     v
 }
 
@@ -59,8 +69,14 @@ fn win_of(w: usize, plain_len: usize) -> usize {
 
 fn windows_case(s: &St, small: i32, ic: usize, w: usize) -> Option<String> {
     let win = win_of(w, s.plain.len());
-    compare_decomp(&s.stream, small, ic, win, OUT_CAP, true)
-        .map(|d| format!("stream {:?} ({} -> {} bytes) small={small} in={ic} out={w}: {d}", s.name, s.stream.len(), s.plain.len()))
+    compare_decomp(&s.stream, small, ic, win, OUT_CAP, true).map(|d| {
+        format!(
+            "stream {:?} ({} -> {} bytes) small={small} in={ic} out={w}: {d}",
+            s.name,
+            s.stream.len(),
+            s.plain.len()
+        )
+    })
 }
 
 #[test]
@@ -111,10 +127,21 @@ fn decompress_output_equals_plain_in_both_implementations() {
     for s in &all {
         for small in [0, 1] {
             for (name, t) in [
-                ("C", run_decomp::<CRef>(&s.stream, 0, small, 777, 5000, OUT_CAP, false)),
-                ("SUT", run_decomp::<Sut>(&s.stream, 0, small, 777, 5000, OUT_CAP, false)),
+                (
+                    "C",
+                    run_decomp::<CRef>(&s.stream, 0, small, 777, 5000, OUT_CAP, false),
+                ),
+                (
+                    "SUT",
+                    run_decomp::<Sut>(&s.stream, 0, small, 777, 5000, OUT_CAP, false),
+                ),
             ] {
-                assert_eq!(t.last_ret(), Some(BZ_STREAM_END), "{name} {} small={small}", s.name);
+                assert_eq!(
+                    t.last_ret(),
+                    Some(BZ_STREAM_END),
+                    "{name} {} small={small}",
+                    s.name
+                );
                 assert_eq!(t.out, s.plain, "{name} {} small={small}", s.name);
                 assert_eq!(t.pos, s.stream.len());
             }
@@ -127,7 +154,12 @@ fn decompress_concatenated_streams_stop_at_stream_end() {
     let a = st("a", corpus::text(71, 3000), 9, 30);
     let b = st("b", corpus::random_bytes(72, 500), 1, 30);
     let e = st("empty", Vec::new(), 5, 30);
-    let combos: Vec<Vec<&St>> = vec![vec![&a, &b], vec![&e, &a], vec![&a, &e, &b], vec![&b, &b, &b]];
+    let combos: Vec<Vec<&St>> = vec![
+        vec![&a, &b],
+        vec![&e, &a],
+        vec![&a, &e, &b],
+        vec![&b, &b, &b],
+    ];
     let mut cases = Vec::new();
     for combo in &combos {
         for small in [0, 1] {
@@ -139,9 +171,16 @@ fn decompress_concatenated_streams_stop_at_stream_end() {
         }
     }
     let fails = par_check(&cases, |&(combo, small, ic, w)| {
-        let cat: Vec<u8> = combo.iter().flat_map(|s| s.stream.iter().copied()).collect();
+        let cat: Vec<u8> = combo
+            .iter()
+            .flat_map(|s| s.stream.iter().copied())
+            .collect();
         let win = win_of(w, 4000);
-        let label = combo.iter().map(|s| s.name.as_str()).collect::<Vec<_>>().join("+");
+        let label = combo
+            .iter()
+            .map(|s| s.name.as_str())
+            .collect::<Vec<_>>()
+            .join("+");
         // first stream stops with trailing bytes left over
         let r = run_decomp::<CRef>(&cat, 0, small, ic, win, OUT_CAP, true);
         let s = run_decomp::<Sut>(&cat, 0, small, ic, win, OUT_CAP, true);
@@ -149,7 +188,9 @@ fn decompress_concatenated_streams_stop_at_stream_end() {
             return Some(format!("concat {label} small={small} in={ic} out={w}: {d}"));
         }
         if r.out != combo[0].plain {
-            return Some(format!("harness: C decoded {label} to something other than its first stream"));
+            return Some(format!(
+                "harness: C decoded {label} to something other than its first stream"
+            ));
         }
         // decode the whole concatenation like bzip2.c does: restart a decoder on whatever was not consumed
         let mut rest = &cat[..];
@@ -157,10 +198,14 @@ fn decompress_concatenated_streams_stop_at_stream_end() {
             let rr = run_decomp::<CRef>(rest, 0, small, ic, win, OUT_CAP, false);
             let ss = run_decomp::<Sut>(rest, 0, small, ic, win, OUT_CAP, false);
             if let Some(d) = rr.diff(&ss) {
-                return Some(format!("concat {label} part {i} small={small} in={ic} out={w}: {d}"));
+                return Some(format!(
+                    "concat {label} part {i} small={small} in={ic} out={w}: {d}"
+                ));
             }
             if rr.out != expect.plain {
-                return Some(format!("harness: concat {label} part {i} decoded wrongly by C"));
+                return Some(format!(
+                    "harness: concat {label} part {i} decoded wrongly by C"
+                ));
             }
             rest = &rest[rr.pos..];
         }
@@ -168,7 +213,8 @@ fn decompress_concatenated_streams_stop_at_stream_end() {
             return Some(format!("harness: bytes left after last stream of {label}"));
         }
         // one-shot: BuffToBuff stops after the first stream as well and reports OK
-        check_b2b_decompress(&cat, 1 << 16, small).map(|d| format!("concat {label} one-shot small={small}: {d}"))
+        check_b2b_decompress(&cat, 1 << 16, small)
+            .map(|d| format!("concat {label} one-shot small={small}: {d}"))
     });
     assert_no_mismatch("decompress_concat", cases.len(), &fails);
 }
@@ -184,7 +230,10 @@ fn decompress_trailing_garbage_after_stream() {
         ("B".into(), b"B".to_vec()),
         ("newline".into(), b"\n".to_vec()),
         ("100 zeros".into(), vec![0; 100]),
-        ("BZh9 + block magic".into(), b"BZh9\x31\x41\x59\x26\x53\x59".to_vec()),
+        (
+            "BZh9 + block magic".into(),
+            b"BZh9\x31\x41\x59\x26\x53\x59".to_vec(),
+        ),
     ];
     for i in 0..12 {
         let n = 1 + rng.below(60);
@@ -211,7 +260,8 @@ fn decompress_trailing_garbage_after_stream() {
         if r.out != s.plain || r.last_ret() != Some(BZ_STREAM_END) {
             return Some("harness: C did not decode the stream with a tail".into());
         }
-        check_b2b_decompress(&d, 4096, small).map(|m| format!("tail {:?} one-shot small={small}: {m}", t.0))
+        check_b2b_decompress(&d, 4096, small)
+            .map(|m| format!("tail {:?} one-shot small={small}: {m}", t.0))
     });
     assert_no_mismatch("decompress_trailing", cases.len(), &fails);
 }
@@ -236,14 +286,25 @@ fn decompress_b2b_output_buffer_too_small_every_size() {
         }
     }
     let fails = par_check(&cases, |&(s, small, cap)| {
-        check_b2b_decompress(&s.stream, cap, small)
-            .map(|d| format!("stream {:?} small={small} dest cap={cap} (plain {}): {d}", s.name, s.plain.len()))
+        check_b2b_decompress(&s.stream, cap, small).map(|d| {
+            format!(
+                "stream {:?} small={small} dest cap={cap} (plain {}): {d}",
+                s.name,
+                s.plain.len()
+            )
+        })
     });
     assert_no_mismatch("decompress_b2b_small_dest", cases.len(), &fails);
     // the exact boundary behaviour really is OUTBUFF_FULL below the size and OK at it (checked on C)
     let s = &streams[4];
-    assert_eq!(b2b_decompress::<CRef>(&s.stream, s.plain.len() - 1, 0, 0).ret, BZ_OUTBUFF_FULL);
-    assert_eq!(b2b_decompress::<CRef>(&s.stream, s.plain.len(), 0, 0).ret, BZ_OK);
+    assert_eq!(
+        b2b_decompress::<CRef>(&s.stream, s.plain.len() - 1, 0, 0).ret,
+        BZ_OUTBUFF_FULL
+    );
+    assert_eq!(
+        b2b_decompress::<CRef>(&s.stream, s.plain.len(), 0, 0).ret,
+        BZ_OK
+    );
 }
 
 #[test]
@@ -263,7 +324,8 @@ fn decompress_b2b_output_buffer_too_small_big_streams() {
         }
     }
     let fails = par_check(&cases, |(name, stream, small, cap, n)| {
-        check_b2b_decompress(stream, *cap, *small).map(|d| format!("stream {name} small={small} cap={cap} (plain {n}): {d}"))
+        check_b2b_decompress(stream, *cap, *small)
+            .map(|d| format!("stream {name} small={small} cap={cap} (plain {n}): {d}"))
     });
     assert_no_mismatch("decompress_b2b_small_dest_big", cases.len(), &fails);
 }
@@ -289,11 +351,19 @@ fn decompress_truncated_at_every_prefix_small_streams() {
         for small in [0, 1] {
             // one-shot: UNEXPECTED_EOF (or MAGIC/OK at the very edges), whatever C says
             if let Some(d) = check_b2b_decompress(pre, s.plain.len() + 16, small) {
-                return Some(format!("stream {:?} truncated to {n}/{} small={small} one-shot: {d}", s.name, s.stream.len()));
+                return Some(format!(
+                    "stream {:?} truncated to {n}/{} small={small} one-shot: {d}",
+                    s.name,
+                    s.stream.len()
+                ));
             }
             for (ic, w) in [(usize::MAX, 4096usize), (1, 1), (5, 100), (3, 2)] {
                 if let Some(d) = compare_decomp(pre, small, ic, w, OUT_CAP, false) {
-                    return Some(format!("stream {:?} truncated to {n}/{} small={small} in={ic} out={w}: {d}", s.name, s.stream.len()));
+                    return Some(format!(
+                        "stream {:?} truncated to {n}/{} small={small} in={ic} out={w}: {d}",
+                        s.name,
+                        s.stream.len()
+                    ));
                 }
             }
         }
@@ -323,10 +393,16 @@ fn decompress_truncated_big_streams_strided() {
     let fails = par_check(&cases, |(name, pre, plain, l)| {
         for small in [0, 1] {
             if let Some(d) = check_b2b_decompress(pre, plain + 16, small) {
-                return Some(format!("stream {name} truncated to {}/{l} small={small} one-shot: {d}", pre.len()));
+                return Some(format!(
+                    "stream {name} truncated to {}/{l} small={small} one-shot: {d}",
+                    pre.len()
+                ));
             }
             if let Some(d) = compare_decomp(pre, small, 4096, 1000, OUT_CAP, false) {
-                return Some(format!("stream {name} truncated to {}/{l} small={small} streaming: {d}", pre.len()));
+                return Some(format!(
+                    "stream {name} truncated to {}/{l} small={small} streaming: {d}",
+                    pre.len()
+                ));
             }
         }
         None
@@ -339,10 +415,16 @@ fn decompress_truncation_codes_are_as_documented_in_c() {
     // guards the harness: truncation yields BZ_UNEXPECTED_EOF at the buff_to_buff level and BZ_OK while streaming
     let s = st("t", corpus::text(93, 400), 9, 30);
     let pre = &s.stream[..s.stream.len() - 3];
-    assert_eq!(b2b_decompress::<CRef>(pre, 1000, 0, 0).ret, BZ_UNEXPECTED_EOF);
+    assert_eq!(
+        b2b_decompress::<CRef>(pre, 1000, 0, 0).ret,
+        BZ_UNEXPECTED_EOF
+    );
     let t = run_decomp::<CRef>(pre, 0, 0, 100, 100, OUT_CAP, false);
     assert_eq!(t.last_ret(), Some(BZ_OK));
-    assert_eq!(b2b_decompress::<CRef>(&[], 1000, 0, 0).ret, BZ_UNEXPECTED_EOF);
+    assert_eq!(
+        b2b_decompress::<CRef>(&[], 1000, 0, 0).ret,
+        BZ_UNEXPECTED_EOF
+    );
 }
 
 #[test]
@@ -352,7 +434,12 @@ fn decompress_oracle_samples_every_window_pair_one_shot() {
     let refs = corpus::oracle_files();
     for (z, r) in samples.iter().zip(&refs) {
         for small in [0, 1] {
-            assert_eq!(check_b2b_decompress(&z.data, r.data.len(), small), None, "{}", z.name);
+            assert_eq!(
+                check_b2b_decompress(&z.data, r.data.len(), small),
+                None,
+                "{}",
+                z.name
+            );
         }
     }
 }

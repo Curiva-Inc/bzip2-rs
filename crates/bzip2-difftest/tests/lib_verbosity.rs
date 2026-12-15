@@ -15,15 +15,35 @@ fn workload<A: Api>(v: i32) {
     let mark = |s: &str| eprintln!("=== {s}");
     let mut inputs: Vec<(String, Vec<u8>, i32, i32)> = vec![
         ("empty".into(), Vec::new(), 9, 30),
-        ("hello".into(), b"hello, hello, hello world\n".to_vec(), 9, 30),
+        (
+            "hello".into(),
+            b"hello, hello, hello world\n".to_vec(),
+            9,
+            30,
+        ),
         ("text-3000".into(), corpus::text(1, 3000), 5, 0),
         ("random-2000".into(), corpus::random_bytes(2, 2000), 1, 250),
         ("run-300".into(), vec![b'r'; 300], 2, 30),
         ("zero-runs-40000".into(), corpus::zero_runs(3, 40000), 9, 30),
-        ("periodic-3-30000-wf1".into(), corpus::periodic(3, 30000), 9, 1),
+        (
+            "periodic-3-30000-wf1".into(),
+            corpus::periodic(3, 30000),
+            9,
+            1,
+        ),
         ("periodic-2-5000".into(), corpus::periodic(2, 5000), 3, 30),
-        ("repeat-random-60000-wf2".into(), corpus::repeated_random(5, 50, 60000), 9, 2),
-        ("multi-block-bs1".into(), corpus::periodic(7, 250_000), 1, 30),
+        (
+            "repeat-random-60000-wf2".into(),
+            corpus::repeated_random(5, 50, 60000),
+            9,
+            2,
+        ),
+        (
+            "multi-block-bs1".into(),
+            corpus::periodic(7, 250_000),
+            1,
+            30,
+        ),
     ];
     inputs.push(("text-250000-bs1".into(), corpus::text(4, 250_000), 1, 30));
     let mut streams = Vec::new();
@@ -71,7 +91,12 @@ fn verbosity_child() {
 
 fn run_child(which: &str, v: i32) -> Vec<u8> {
     let out = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "verbosity_child", "--nocapture", "--test-threads=1"])
+        .args([
+            "--exact",
+            "verbosity_child",
+            "--nocapture",
+            "--test-threads=1",
+        ])
         .env(ENV, format!("{which}:{v}"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -115,7 +140,11 @@ fn compare_level(v: i32) {
         // verbosity 0 prints nothing in C, except what the markers add; both must agree anyway
         assert!(!r.is_empty());
     } else {
-        assert!(r.len() > 5000, "C printed suspiciously little at verbosity {v}: {} bytes", r.len());
+        assert!(
+            r.len() > 5000,
+            "C printed suspiciously little at verbosity {v}: {} bytes",
+            r.len()
+        );
     }
     if r != s {
         panic!(
@@ -131,7 +160,10 @@ fn compare_level(v: i32) {
 fn verbosity_0_prints_only_markers() {
     compare_level(0);
     let r = String::from_utf8(run_child("ref", 0)).unwrap();
-    assert!(r.lines().all(|l| l.starts_with("===")), "C printed diagnostics at verbosity 0");
+    assert!(
+        r.lines().all(|l| l.starts_with("===")),
+        "C printed diagnostics at verbosity 0"
+    );
 }
 
 #[test]
@@ -161,8 +193,14 @@ fn verbosity_output_covers_the_interesting_diagnostics_in_c() {
     assert!(v2.contains("final combined CRC = 0x"));
     assert!(v2.contains("[1: huff+mtf "), "decompress per-block line");
     assert!(v4.contains("block 1: crc = 0x"), "per-block crc line");
-    assert!(v4.contains("combined CRCs: stored = 0x"), "decompress CRC line");
-    assert!(v2.contains("too repetitive; using fallback sorting algorithm"), "fallbackSort path not reached");
+    assert!(
+        v4.contains("combined CRCs: stored = 0x"),
+        "decompress CRC line"
+    );
+    assert!(
+        v2.contains("too repetitive; using fallback sorting algorithm"),
+        "fallbackSort path not reached"
+    );
     assert!(v3.contains("pass 1: size is"), "code length passes");
     assert!(v4.len() > v3.len() && v3.len() > v2.len() && v2.len() > v1.len());
 }

@@ -7,8 +7,9 @@ use crate::crctable::BZ2_CRC32_TABLE;
 use crate::huffman::hb_create_decode_tables;
 use crate::randtable::BZ2_R_NUMS;
 use crate::{
-    BZ_DATA_ERROR, BZ_DATA_ERROR_MAGIC, BZ_G_SIZE, BZ_HDR_0, BZ_HDR_B, BZ_HDR_H, BZ_HDR_Z, BZ_MAX_ALPHA_SIZE,
-    BZ_MAX_SELECTORS, BZ_MEM_ERROR, BZ_N_GROUPS, BZ_OK, BZ_RUNA, BZ_RUNB, BZ_SEQUENCE_ERROR, BZ_STREAM_END,
+    BZ_DATA_ERROR, BZ_DATA_ERROR_MAGIC, BZ_G_SIZE, BZ_HDR_0, BZ_HDR_B, BZ_HDR_H, BZ_HDR_Z,
+    BZ_MAX_ALPHA_SIZE, BZ_MAX_SELECTORS, BZ_MEM_ERROR, BZ_N_GROUPS, BZ_OK, BZ_RUNA, BZ_RUNB,
+    BZ_SEQUENCE_ERROR, BZ_STREAM_END,
 };
 
 pub(crate) const BZ_X_IDLE: i32 = 1;
@@ -329,7 +330,8 @@ impl DState {
                         break;
                     }
                     io.out[io.out_pos] = self.state_out_ch;
-                    self.calculated_block_crc = update_crc(self.calculated_block_crc, self.state_out_ch);
+                    self.calculated_block_crc =
+                        update_crc(self.calculated_block_crc, self.state_out_ch);
                     self.state_out_len -= 1;
                     io.out_pos += 1;
                     self.total_out += 1;
@@ -436,7 +438,8 @@ impl DState {
                                 break;
                             }
                             io.out[cs_next_out] = c_state_out_ch;
-                            c_calculated_block_crc = update_crc(c_calculated_block_crc, c_state_out_ch);
+                            c_calculated_block_crc =
+                                update_crc(c_calculated_block_crc, c_state_out_ch);
                             c_state_out_len -= 1;
                             cs_next_out += 1;
                             cs_avail_out -= 1;
@@ -546,7 +549,8 @@ impl DState {
                         break;
                     }
                     io.out[io.out_pos] = self.state_out_ch;
-                    self.calculated_block_crc = update_crc(self.calculated_block_crc, self.state_out_ch);
+                    self.calculated_block_crc =
+                        update_crc(self.calculated_block_crc, self.state_out_ch);
                     self.state_out_len -= 1;
                     io.out_pos += 1;
                     self.total_out += 1;
@@ -619,7 +623,8 @@ impl DState {
                         break;
                     }
                     io.out[io.out_pos] = self.state_out_ch;
-                    self.calculated_block_crc = update_crc(self.calculated_block_crc, self.state_out_ch);
+                    self.calculated_block_crc =
+                        update_crc(self.calculated_block_crc, self.state_out_ch);
                     self.state_out_len -= 1;
                     io.out_pos += 1;
                     self.total_out += 1;
@@ -697,7 +702,11 @@ impl DState {
                 if self.nblock_used == self.nblock + 1 && self.state_out_len == 0 {
                     self.calculated_block_crc = !self.calculated_block_crc;
                     if self.verbosity >= 3 {
-                        vprintf!(" {{0x{:08x}, 0x{:08x}}}", self.stored_block_crc, self.calculated_block_crc);
+                        vprintf!(
+                            " {{0x{:08x}, 0x{:08x}}}",
+                            self.stored_block_crc,
+                            self.calculated_block_crc
+                        );
                     }
                     if self.verbosity >= 2 {
                         vprintf!("]");
@@ -705,7 +714,8 @@ impl DState {
                     if self.calculated_block_crc != self.stored_block_crc {
                         return BZ_DATA_ERROR;
                     }
-                    self.calculated_combined_crc = (self.calculated_combined_crc << 1) | (self.calculated_combined_crc >> 31);
+                    self.calculated_combined_crc =
+                        (self.calculated_combined_crc << 1) | (self.calculated_combined_crc >> 31);
                     self.calculated_combined_crc ^= self.calculated_block_crc;
                     self.state = BZ_X_BLKHDR_1;
                 } else {
@@ -857,7 +867,8 @@ impl DState {
                 let mut kk = MTFA_SIZE as i32 - 1;
                 for ii in (0..(256 / MTFL_SIZE)).rev() {
                     for jj in (0..MTFL_SIZE).rev() {
-                        self.mtfa[kk as usize] = self.mtfa[(self.mtfbase[ii as usize] + jj) as usize];
+                        self.mtfa[kk as usize] =
+                            self.mtfa[(self.mtfbase[ii as usize] + jj) as usize];
                         kk -= 1;
                     }
                     self.mtfbase[ii as usize] = kk + 1;
@@ -1125,7 +1136,9 @@ impl DState {
 
                     let n = self.block_size_100k as usize * 100_000;
                     if self.small_decompress {
-                        if self.ll16.try_reserve_exact(n).is_err() || self.ll4.try_reserve_exact((1 + n) >> 1).is_err() {
+                        if self.ll16.try_reserve_exact(n).is_err()
+                            || self.ll4.try_reserve_exact((1 + n) >> 1).is_err()
+                        {
                             ret_err!(BZ_MEM_ERROR);
                         }
                         self.ll16.resize(n, 0);
@@ -1192,7 +1205,11 @@ impl DState {
                 BZ_X_BCRC_1 | BZ_X_BCRC_2 | BZ_X_BCRC_3 | BZ_X_BCRC_4 => {
                     let uc = need!(8);
                     self.stored_block_crc = (self.stored_block_crc << 8) | uc;
-                    self.state = if self.state == BZ_X_BCRC_4 { BZ_X_RANDBIT } else { self.state + 1 };
+                    self.state = if self.state == BZ_X_BCRC_4 {
+                        BZ_X_RANDBIT
+                    } else {
+                        self.state + 1
+                    };
                 }
                 BZ_X_RANDBIT => {
                     let v = need!(1);
@@ -1219,7 +1236,11 @@ impl DState {
                 }
                 BZ_X_MAPPING_1 => {
                     let uc = need!(1);
-                    self.in_use16[self.i as usize] = uc == 1;
+                    // C: i can already be 16 when a call resumes here after BZ_DATA_ERROR (nInUse == 0); the C
+                    // store is then out of bounds (UB, lands in seqToUnseq[0], rebuilt later), so it is dropped.
+                    if (self.i as usize) < 16 {
+                        self.in_use16[self.i as usize] = uc == 1;
+                    }
                     self.i += 1;
                     if self.i >= 16 {
                         for k in 0..256 {
@@ -1240,11 +1261,12 @@ impl DState {
                 }
                 BZ_X_MAPPING_2 => {
                     let uc = need!(1);
-                    if uc == 1 {
+                    // C: i/j can be 16 when resumed after an error; the out-of-range store is UB in C (dropped here).
+                    if uc == 1 && (0..256).contains(&(self.i * 16 + self.j)) {
                         self.in_use[(self.i * 16 + self.j) as usize] = true;
                     }
                     self.j += 1;
-                    if self.j == 16 {
+                    if self.j >= 16 {
                         self.j = 0;
                         self.i += 1;
                         while self.i < 16 && !self.in_use16[self.i as usize] {

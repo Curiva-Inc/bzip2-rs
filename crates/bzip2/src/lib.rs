@@ -43,7 +43,6 @@ pub(crate) const BZ_HDR_Z: u8 = 0x5a;
 pub(crate) const BZ_HDR_H: u8 = 0x68;
 pub(crate) const BZ_HDR_0: u8 = 0x30;
 
-
 pub const BZ_RUN: i32 = 0;
 pub const BZ_FLUSH: i32 = 1;
 pub const BZ_FINISH: i32 = 2;

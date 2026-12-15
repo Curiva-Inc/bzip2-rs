@@ -15,13 +15,13 @@ pub fn oracle(args: &[String]) -> Result<()> {
     let dest = here.join("oracle/bzip2");
     if !dest.join(".git").is_dir() {
         fs::create_dir_all(here.join("oracle")).map_err(|e| format!("mkdir oracle: {e}"))?;
-        let clone = |url: &str| {
-            succeeds(Command::new("git").args(["clone", "-q", url]).arg(&dest))
-        };
+        let clone = |url: &str| succeeds(Command::new("git").args(["clone", "-q", url]).arg(&dest));
         if !clone("https://sourceware.org/git/bzip2.git")
             && !clone("https://github.com/libarchive/bzip2.git")
         {
-            return Err("cannot clone bzip2 from sourceware.org or github.com/libarchive/bzip2".into());
+            return Err(
+                "cannot clone bzip2 from sourceware.org or github.com/libarchive/bzip2".into(),
+            );
         }
     }
     run(git(&dest).args(["checkout", "-q", TAG]))?;

@@ -24,7 +24,11 @@ pub fn base_streams() -> Vec<Vec<u8>> {
     v.push(c_compress(&corpus::periodic(7, 900), 2, 1));
     v.push(c_compress(&corpus::zero_runs(33, 900), 9, 250));
     for f in ["words1", "words2"] {
-        let d = corpus::oracle_files().into_iter().find(|s| s.name == f).unwrap().data;
+        let d = corpus::oracle_files()
+            .into_iter()
+            .find(|s| s.name == f)
+            .unwrap()
+            .data;
         v.push(c_compress(&d, 4, 30));
     }
     // multi-block: 250k of a period-7 pattern at block size 1 gives three tiny blocks
@@ -73,7 +77,9 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
     // 2. targeted header / magic damage
     for (bi, b) in bases.iter().enumerate() {
         for pos in 0..4.min(b.len()) {
-            for &val in &[0u8, 1, b'0', b'1', b'8', b'9', b':', b'A', b'B', b'Z', b'h', 0x7F, 0xFF] {
+            for &val in &[
+                0u8, 1, b'0', b'1', b'8', b'9', b':', b'A', b'B', b'Z', b'h', 0x7F, 0xFF,
+            ] {
                 if b[pos] != val {
                     let mut d = b.clone();
                     d[pos] = val;
@@ -118,7 +124,11 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
     let mut i = 0usize;
     while out.0.len() < total {
         i += 1;
-        let bi = if i % 7 == 0 { MULTI_BLOCK_BASE.min(bases.len() - 1) } else { rng.below(bases.len()) };
+        let bi = if i % 7 == 0 {
+            MULTI_BLOCK_BASE.min(bases.len() - 1)
+        } else {
+            rng.below(bases.len())
+        };
         let b = &bases[bi];
         let mut d = b.clone();
         let kind = match rng.below(10) {
@@ -188,7 +198,11 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
                 "garbage-with-block-magic".to_string()
             }
         };
-        let kind_base = if kind.starts_with("garbage") { usize::MAX } else { bi };
+        let kind_base = if kind.starts_with("garbage") {
+            usize::MAX
+        } else {
+            bi
+        };
         out.push_m(kind, d, kind_base);
     }
     out.0

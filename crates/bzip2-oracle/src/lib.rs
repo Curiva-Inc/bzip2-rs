@@ -157,7 +157,8 @@ impl Compress {
     pub fn new(block_size_100k: i32, verbosity: i32, work_factor: i32) -> Result<Compress, i32> {
         let mut s = Box::new(ffi::BzStream::zeroed());
         // SAFETY: `s` is a valid zeroed bz_stream, as the C API requires (bzalloc = NULL selects malloc).
-        let r = unsafe { ffi::BZ2_bzCompressInit(&mut *s, block_size_100k, verbosity, work_factor) };
+        let r =
+            unsafe { ffi::BZ2_bzCompressInit(&mut *s, block_size_100k, verbosity, work_factor) };
         if r != BZ_OK {
             return Err(r);
         }

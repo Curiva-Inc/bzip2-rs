@@ -25,7 +25,13 @@ fn param_compress_init_grid() {
             for wf in WFS {
                 let r = init_result_c(bs, v, wf);
                 let s = init_result_s(bs, v, wf);
-                assert_eq!(r, s, "CompressInit bs={bs} verbosity={v} wf={wf}: C {r} ({}) vs Rust {s} ({})", code_name(r), code_name(s));
+                assert_eq!(
+                    r,
+                    s,
+                    "CompressInit bs={bs} verbosity={v} wf={wf}: C {r} ({}) vs Rust {s} ({})",
+                    code_name(r),
+                    code_name(s)
+                );
             }
         }
     }
@@ -44,7 +50,10 @@ fn param_decompress_init_grid() {
         for small in [0, 1, 2, -1, 100, i32::MIN, i32::MAX] {
             let r = CRef::decomp_new(v, small).map(|_| 0).unwrap_or_else(|e| e);
             let s = Sut::decomp_new(v, small).map(|_| 0).unwrap_or_else(|e| e);
-            assert_eq!(r, s, "DecompressInit verbosity={v} small={small}: C {r} vs Rust {s}");
+            assert_eq!(
+                r, s,
+                "DecompressInit verbosity={v} small={small}: C {r} vs Rust {s}"
+            );
         }
     }
     assert_eq!(CRef::decomp_new(0, 2).err(), Some(BZ_PARAM_ERROR));
@@ -63,7 +72,11 @@ fn param_b2b_compress_grid() {
                 for cap in [0usize, 1, 20, 4096] {
                     let r = b2b_compress::<CRef>(&data, cap, bs, v, wf);
                     let s = b2b_compress::<Sut>(&data, cap, bs, v, wf);
-                    assert_eq!(r.diff(&s), None, "b2b_compress bs={bs} v={v} wf={wf} cap={cap}");
+                    assert_eq!(
+                        r.diff(&s),
+                        None,
+                        "b2b_compress bs={bs} v={v} wf={wf} cap={cap}"
+                    );
                     n += 1;
                 }
             }
@@ -71,10 +84,19 @@ fn param_b2b_compress_grid() {
     }
     assert_eq!(n, 8 * 4 * 8 * 4);
     // statuses C gives
-    assert_eq!(b2b_compress::<CRef>(&data, 4096, 0, 0, 30).ret, BZ_PARAM_ERROR);
-    assert_eq!(b2b_compress::<CRef>(&data, 4096, 5, 5, 30).ret, BZ_PARAM_ERROR);
+    assert_eq!(
+        b2b_compress::<CRef>(&data, 4096, 0, 0, 30).ret,
+        BZ_PARAM_ERROR
+    );
+    assert_eq!(
+        b2b_compress::<CRef>(&data, 4096, 5, 5, 30).ret,
+        BZ_PARAM_ERROR
+    );
     assert_eq!(b2b_compress::<CRef>(&data, 4096, 5, 0, 30).ret, BZ_OK);
-    assert_eq!(b2b_compress::<CRef>(&data, 10, 5, 0, 30).ret, BZ_OUTBUFF_FULL);
+    assert_eq!(
+        b2b_compress::<CRef>(&data, 10, 5, 0, 30).ret,
+        BZ_OUTBUFF_FULL
+    );
 }
 
 #[test]
@@ -88,7 +110,12 @@ fn param_b2b_decompress_grid() {
                 for cap in [0usize, 1, 599, 600, 4096] {
                     let r = b2b_decompress::<CRef>(src, cap, small, v);
                     let s = b2b_decompress::<Sut>(src, cap, small, v);
-                    assert_eq!(r.diff(&s), None, "b2b_decompress src.len={} small={small} v={v} cap={cap}", src.len());
+                    assert_eq!(
+                        r.diff(&s),
+                        None,
+                        "b2b_decompress src.len={} small={small} v={v} cap={cap}",
+                        src.len()
+                    );
                 }
             }
         }
@@ -116,13 +143,17 @@ fn param_b2b_compress_dest_too_small_every_size() {
     let fails = par_check(&jobs, |&(name, d, bs, cap, full)| {
         let r = b2b_compress::<CRef>(d, cap, bs, 0, 30);
         let s = b2b_compress::<Sut>(d, cap, bs, 0, 30);
-        r.diff(&s).map(|m| format!("input {name} bs={bs} dest cap={cap} (full output {full}): {m}"))
+        r.diff(&s)
+            .map(|m| format!("input {name} bs={bs} dest cap={cap} (full output {full}): {m}"))
     });
     assert_no_mismatch("b2b_compress_small_dest", jobs.len(), &fails);
     // the boundary is exactly the output size, in C
     let d = &cases[4].1;
     let full = c_compress(d, 9, 30).len();
-    assert_eq!(b2b_compress::<CRef>(d, full - 1, 9, 0, 30).ret, BZ_OUTBUFF_FULL);
+    assert_eq!(
+        b2b_compress::<CRef>(d, full - 1, 9, 0, 30).ret,
+        BZ_OUTBUFF_FULL
+    );
     assert_eq!(b2b_compress::<CRef>(d, full, 9, 0, 30).ret, BZ_OK);
 }
 
@@ -130,7 +161,10 @@ fn param_b2b_compress_dest_too_small_every_size() {
 fn param_b2b_compress_dest_too_small_big_inputs() {
     let mut rng = Rng::new(7);
     let mut jobs = Vec::new();
-    for s in corpus::matrix_subset().into_iter().filter(|s| s.data.len() > 4000) {
+    for s in corpus::matrix_subset()
+        .into_iter()
+        .filter(|s| s.data.len() > 4000)
+    {
         let full = c_compress(&s.data, 3, 30).len();
         let mut caps = vec![0usize, 1, 13, 14, 15, 100, full - 1, full, full + 1];
         for _ in 0..25 {
@@ -143,7 +177,8 @@ fn param_b2b_compress_dest_too_small_big_inputs() {
     let fails = par_check(&jobs, |(name, d, cap, full)| {
         let r = b2b_compress::<CRef>(d, *cap, 3, 0, 30);
         let s = b2b_compress::<Sut>(d, *cap, 3, 0, 30);
-        r.diff(&s).map(|m| format!("input {name} bs=3 cap={cap} (full {full}): {m}"))
+        r.diff(&s)
+            .map(|m| format!("input {name} bs=3 cap={cap} (full {full}): {m}"))
     });
     assert_no_mismatch("b2b_compress_small_dest_big", jobs.len(), &fails);
 }
@@ -173,7 +208,14 @@ fn param_zero_lengths() {
     for small in [0, 1] {
         let mut d = DecompDriver::<CRef>::new(&empty_stream, 0, small, 1 << 20);
         let mut e = DecompDriver::<Sut>::new(&empty_stream, 0, small, 1 << 20);
-        for (take, win) in [(0usize, 0usize), (usize::MAX, 0), (1, 0), (0, 5), (3, 0), (usize::MAX, 10)] {
+        for (take, win) in [
+            (0usize, 0usize),
+            (usize::MAX, 0),
+            (1, 0),
+            (0, 5),
+            (3, 0),
+            (usize::MAX, 10),
+        ] {
             let a = d.call(take, win);
             let b = e.call(take, win);
             assert_eq!(a, b, "empty stream take={take} win={win} small={small}");

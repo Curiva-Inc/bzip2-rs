@@ -8,7 +8,11 @@ const WORK_FACTORS: [i32; 11] = [0, 1, 2, 5, 10, 30, 50, 100, 150, 200, 250];
 const BIG: usize = 1 << 20;
 
 fn ctx(s: &Sample, bs: i32, wf: i32, what: &str, d: String) -> String {
-    format!("input {:?} ({} bytes), bs={bs} wf={wf}, {what}: {d}", s.name, s.data.len())
+    format!(
+        "input {:?} ({} bytes), bs={bs} wf={wf}, {what}: {d}",
+        s.name,
+        s.data.len()
+    )
 }
 
 #[test]
@@ -45,7 +49,13 @@ fn compress_streaming_matrix_all_block_sizes_and_work_factors() {
             for (take, win) in [(4096usize, 4096usize), (usize::MAX, BIG), (1000, 37)] {
                 let ops = std_comp_ops(take, win, 0, 0);
                 if let Some(d) = compare_comp(&s.data, bs, 0, wf, &ops) {
-                    return Some(ctx(s, bs, wf, &format!("streaming take={take} win={win}"), d));
+                    return Some(ctx(
+                        s,
+                        bs,
+                        wf,
+                        &format!("streaming take={take} win={win}"),
+                        d,
+                    ));
                 }
             }
             // the streaming output must also equal the one-shot output (both from C: proves the driver)
@@ -85,8 +95,14 @@ fn pattern_ops(take: usize, win: usize) -> Vec<(String, Vec<COp>)> {
     let mut v = Vec::new();
     v.push(("run*,finish".to_string(), std_comp_ops(take, win, 0, 0)));
     for fe in [13usize, 500] {
-        v.push((format!("run+flush-with-chunk every {fe}"), std_comp_ops(take, win, fe, 1)));
-        v.push((format!("run+empty-flush every {fe}"), std_comp_ops(take, win, fe, 2)));
+        v.push((
+            format!("run+flush-with-chunk every {fe}"),
+            std_comp_ops(take, win, fe, 1),
+        ));
+        v.push((
+            format!("run+empty-flush every {fe}"),
+            std_comp_ops(take, win, fe, 2),
+        ));
     }
     v.push((
         "finish immediately".to_string(),
@@ -127,7 +143,13 @@ fn compress_call_patterns_small_inputs() {
         for (bs, wf) in [(9, 30), (1, 1)] {
             for (name, ops) in pattern_ops(take, win) {
                 if let Some(d) = compare_comp(&s.data, bs, 0, wf, &ops) {
-                    return Some(ctx(s, bs, wf, &format!("take={take} win={win} pattern '{name}'"), d));
+                    return Some(ctx(
+                        s,
+                        bs,
+                        wf,
+                        &format!("take={take} win={win} pattern '{name}'"),
+                        d,
+                    ));
                 }
             }
         }
@@ -168,7 +190,13 @@ fn compress_call_patterns_medium_inputs() {
         let bs = if s.data.len() > 100000 { 1 } else { 9 };
         for (name, ops) in pattern_ops(take, win) {
             if let Some(d) = compare_comp(&s.data, bs, 0, 30, &ops) {
-                return Some(ctx(s, bs, 30, &format!("take={take} win={win} pattern '{name}'"), d));
+                return Some(ctx(
+                    s,
+                    bs,
+                    30,
+                    &format!("take={take} win={win} pattern '{name}'"),
+                    d,
+                ));
             }
         }
         None
@@ -200,11 +228,23 @@ fn error_scripts() -> Vec<(&'static str, Vec<COp>)> {
         ),
         (
             "invalid action first",
-            vec![call(3, 10, 100), call(-1, 10, 100), call(99, 0, 0), pump(BZ_RUN, 50, 100), pump(BZ_FINISH, 0, 4096)],
+            vec![
+                call(3, 10, 100),
+                call(-1, 10, 100),
+                call(99, 0, 0),
+                pump(BZ_RUN, 50, 100),
+                pump(BZ_FINISH, 0, 4096),
+            ],
         ),
         (
             "invalid action after data",
-            vec![pump(BZ_RUN, 300, 100), call(3, 10, 100), call(100, 10, 1), call(-5, 0, 1), pump(BZ_FINISH, 0, 4096)],
+            vec![
+                pump(BZ_RUN, 300, 100),
+                call(3, 10, 100),
+                call(100, 10, 1),
+                call(-5, 0, 1),
+                pump(BZ_FINISH, 0, 4096),
+            ],
         ),
         (
             "RUN/FLUSH after FINISH began",
@@ -221,7 +261,11 @@ fn error_scripts() -> Vec<(&'static str, Vec<COp>)> {
         ),
         (
             "FINISH with input then RUN with input",
-            vec![call(BZ_FINISH, usize::MAX, 1), call(BZ_RUN, 7, 1), pump(BZ_FINISH, 0, 100)],
+            vec![
+                call(BZ_FINISH, usize::MAX, 1),
+                call(BZ_RUN, 7, 1),
+                pump(BZ_FINISH, 0, 100),
+            ],
         ),
         (
             "RUN/FINISH during FLUSH, FLUSH with changed input",
@@ -254,15 +298,30 @@ fn error_scripts() -> Vec<(&'static str, Vec<COp>)> {
         ),
         (
             "zero input, zero window, finish",
-            vec![call(BZ_FINISH, 0, 0), call(BZ_FINISH, 0, 0), pump(BZ_FINISH, 0, 1000)],
+            vec![
+                call(BZ_FINISH, 0, 0),
+                call(BZ_FINISH, 0, 0),
+                pump(BZ_FINISH, 0, 1000),
+            ],
         ),
         (
             "flush empty stream",
-            vec![call(BZ_FLUSH, 0, 100), call(BZ_FLUSH, 0, 100), pump(BZ_FLUSH, 0, 1), pump(BZ_FINISH, 0, 100)],
+            vec![
+                call(BZ_FLUSH, 0, 100),
+                call(BZ_FLUSH, 0, 100),
+                pump(BZ_FLUSH, 0, 1),
+                pump(BZ_FINISH, 0, 100),
+            ],
         ),
         (
             "run with take 0 repeatedly",
-            vec![call(BZ_RUN, 0, 0), call(BZ_RUN, 0, 100), call(BZ_RUN, 0, 1), pump(BZ_RUN, usize::MAX, 10), pump(BZ_FINISH, 0, 10)],
+            vec![
+                call(BZ_RUN, 0, 0),
+                call(BZ_RUN, 0, 100),
+                call(BZ_RUN, 0, 1),
+                pump(BZ_RUN, usize::MAX, 10),
+                pump(BZ_FINISH, 0, 10),
+            ],
         ),
         (
             "second flush right after first completed",
@@ -290,7 +349,10 @@ fn compress_sequence_and_param_errors() {
     let fails = par_check(&cases, |(name, bs, ops)| {
         for d in [&data[..], &b""[..], &b"abc"[..]] {
             if let Some(m) = compare_comp(d, *bs, 0, 30, ops) {
-                return Some(format!("script '{name}' bs={bs} input len {}: {m}", d.len()));
+                return Some(format!(
+                    "script '{name}' bs={bs} input len {}: {m}",
+                    d.len()
+                ));
             }
         }
         None
@@ -309,14 +371,34 @@ fn compress_sequence_error_scripts_produce_the_expected_codes_in_c() {
             seen.insert(e.ret);
         }
     }
-    for code in [BZ_SEQUENCE_ERROR, BZ_PARAM_ERROR, BZ_RUN_OK, BZ_FLUSH_OK, BZ_FINISH_OK, BZ_STREAM_END] {
-        assert!(seen.contains(&code), "scripts never produce {} (saw {seen:?})", code_name(code));
+    for code in [
+        BZ_SEQUENCE_ERROR,
+        BZ_PARAM_ERROR,
+        BZ_RUN_OK,
+        BZ_FLUSH_OK,
+        BZ_FINISH_OK,
+        BZ_STREAM_END,
+    ] {
+        assert!(
+            seen.contains(&code),
+            "scripts never produce {} (saw {seen:?})",
+            code_name(code)
+        );
     }
 }
 
 #[test]
 fn compress_init_failure_is_reported_identically() {
-    for (bs, wf) in [(0, 30), (10, 30), (-1, 0), (5, -1), (5, 251), (i32::MAX, 0), (i32::MIN, 0), (1, i32::MAX)] {
+    for (bs, wf) in [
+        (0, 30),
+        (10, 30),
+        (-1, 0),
+        (5, -1),
+        (5, 251),
+        (i32::MAX, 0),
+        (i32::MIN, 0),
+        (1, i32::MAX),
+    ] {
         let r = run_comp::<CRef>(b"x", bs, 0, wf, &std_comp_ops(1, 1, 0, 0));
         let s = run_comp::<Sut>(b"x", bs, 0, wf, &std_comp_ops(1, 1, 0, 0));
         assert_eq!(r.init, BZ_PARAM_ERROR);

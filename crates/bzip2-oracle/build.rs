@@ -24,7 +24,12 @@ fn main() {
         );
     }
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    let flags = ["-O2", "-fno-strict-aliasing", "-D_FILE_OFFSET_BITS=64", "-w"];
+    let flags = [
+        "-O2",
+        "-fno-strict-aliasing",
+        "-D_FILE_OFFSET_BITS=64",
+        "-w",
+    ];
 
     let mut b = cc::Build::new();
     for f in LIB_SRC {
