@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bzip2", "crates/bzip2-capi", "crates/bzip2-oracle", "crates/bzip2-difftest", "crates/bzip2-tools", "crates/xtask"]
+members = ["crates/bzip2", "crates/bzip2-capi", "crates/bzip2-cfile", "crates/bzip2-oracle", "crates/bzip2-difftest", "crates/bzip2-tools", "crates/xtask"]
 
 [workspace.package]
 version = "1.0.8"

@@ -17,3 +17,4 @@ path = "src/bin/bzip2recover.rs"
 [dependencies]
 bzip2 = { path = "../bzip2" }
 libc = "0.2"
+bzip2-cfile = { path = "../bzip2-cfile" }

@@ -1,0 +1,11 @@
+[package]
+name = "bzip2-cfile"
+description = "`bzip2::Stdio` over a C `FILE*` (libc), shared by bzip2-capi and bzip2-tools."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+bzip2 = { path = "../bzip2" }
+libc = "0.2"
