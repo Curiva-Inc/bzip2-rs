@@ -5,6 +5,16 @@
 //! `decompress.c` -> [`decompress`], `blocksort.c` -> [`blocksort`], `huffman.c` -> [`huffman`],
 //! `crctable.c` -> [`crctable`], `randtable.c` -> [`randtable`].
 #![forbid(unsafe_code)]
+// The loops deliberately keep the shape of the C so the code can be diffed against it line by line.
+#![allow(
+    clippy::needless_range_loop,
+    clippy::manual_swap,
+    clippy::manual_rotate,
+    clippy::int_plus_one,
+    clippy::too_many_arguments,
+    clippy::manual_memcpy,
+    clippy::manual_clamp
+)]
 
 /// C: `VPrintfN` of bzlib_private.h (`fprintf(stderr, ...)`); a failed write to stderr is ignored.
 macro_rules! vprintf {
