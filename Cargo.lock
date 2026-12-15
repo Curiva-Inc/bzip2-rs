@@ -45,6 +45,7 @@ version = "1.0.8"
 dependencies = [
  "bzip2",
  "bzip2-cfile",
+ "bzip2-oracle",
  "libc",
 ]
 
