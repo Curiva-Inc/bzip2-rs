@@ -1,0 +1,11 @@
+[package]
+name = "bzip2-difftest"
+description = "Differential tests of the Rust bzip2 port against the C original."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+bzip2 = { path = "../bzip2" }
+bzip2-oracle = { path = "../bzip2-oracle" }
