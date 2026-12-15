@@ -4,6 +4,7 @@ description = "Ports of bzip2.c, bzip2recover.c and the test programs shipped wi
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 [[bin]]
