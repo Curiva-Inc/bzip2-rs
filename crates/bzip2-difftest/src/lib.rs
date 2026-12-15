@@ -1023,3 +1023,434 @@ pub fn par_check<T: Sync>(items: &[T], f: impl Fn(&T) -> Option<String> + Sync) 
     v.sort_by_key(|x| x.0);
     v.into_iter().map(|x| x.1).collect()
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// the high-level (FILE based) API behind one trait
+// ---------------------------------------------------------------------------------------------------------------
+
+pub mod fileapi {
+    //! `BZ2_bzReadOpen`/`bzWrite`/... : the C original over a real `FILE*`, the Rust port over `StdFile` (a plain
+    //! `std::fs::File`) or over [`CFile`] (a real `FILE*` driven through the same libc, for the buffered-stdio and
+    //! `ferror` scenarios where `StdFile`'s unbuffered semantics legitimately differ).
+
+    use super::c;
+    use bzip2::file::{parse_open_mode, StdFile};
+    use bzip2::{BzFile, Stdio};
+    use std::ffi::{c_void, CString};
+    use std::os::raw::{c_char, c_int, c_uint};
+    use std::path::Path;
+
+    mod cio {
+        use std::ffi::c_void;
+        use std::os::raw::{c_char, c_int};
+        extern "C" {
+            pub fn fopen(path: *const c_char, mode: *const c_char) -> *mut c_void;
+            pub fn fclose(f: *mut c_void) -> c_int;
+            pub fn fread(p: *mut c_void, s: usize, n: usize, f: *mut c_void) -> usize;
+            pub fn fwrite(p: *const c_void, s: usize, n: usize, f: *mut c_void) -> usize;
+            pub fn ferror(f: *mut c_void) -> c_int;
+            pub fn fflush(f: *mut c_void) -> c_int;
+            pub fn fgetc(f: *mut c_void) -> c_int;
+            pub fn ungetc(c: c_int, f: *mut c_void) -> c_int;
+        }
+    }
+
+    /// A C `FILE*` (not closed on drop; `Stdio::fclose` closes it).
+    pub struct CFile(pub *mut c_void);
+
+    // SAFETY: a FILE* may be moved between threads; each is used by one test thread at a time.
+    unsafe impl Send for CFile {}
+
+    fn cpath(p: &Path) -> CString {
+        CString::new(p.to_str().unwrap()).unwrap()
+    }
+
+    impl CFile {
+        pub fn open(p: &Path, mode: &str) -> Option<CFile> {
+            let m = CString::new(mode).unwrap();
+            // SAFETY: valid NUL-terminated strings.
+            let f = unsafe { cio::fopen(cpath(p).as_ptr(), m.as_ptr()) };
+            if f.is_null() {
+                None
+            } else {
+                Some(CFile(f))
+            }
+        }
+    }
+
+    impl Stdio for CFile {
+        fn fread(&mut self, buf: &mut [u8]) -> usize {
+            // SAFETY: buf valid for its length; self.0 a live FILE*.
+            unsafe { cio::fread(buf.as_mut_ptr() as *mut c_void, 1, buf.len(), self.0) }
+        }
+        fn fwrite(&mut self, buf: &[u8]) -> usize {
+            // SAFETY: as above.
+            unsafe { cio::fwrite(buf.as_ptr() as *const c_void, 1, buf.len(), self.0) }
+        }
+        fn ferror(&self) -> bool {
+            // SAFETY: live FILE*.
+            unsafe { cio::ferror(self.0) != 0 }
+        }
+        fn fflush(&mut self) -> bool {
+            // SAFETY: live FILE*.
+            unsafe { cio::fflush(self.0) == 0 }
+        }
+        fn feof_peek(&mut self) -> bool {
+            // SAFETY: live FILE*.
+            unsafe {
+                let ch = cio::fgetc(self.0);
+                if ch == -1 {
+                    return true;
+                }
+                cio::ungetc(ch, self.0);
+                false
+            }
+        }
+        fn is_std_stream(&self) -> bool {
+            false
+        }
+        fn fclose(self) {
+            // SAFETY: live FILE*, consumed.
+            unsafe {
+                cio::fclose(self.0);
+            }
+        }
+    }
+
+    /// Result of a close: the file back, or the handle when the library left it alive (as the C does on a
+    /// SEQUENCE_ERROR close).
+    pub type Closed<F, H> = Result<F, H>;
+
+    pub trait FileApi {
+        type F;
+        type H;
+        const NAME: &'static str;
+        fn open_read(p: &Path) -> Self::F;
+        fn open_write(p: &Path) -> Self::F;
+        /// Open with an arbitrary stdio mode string (`"r"`, `"w"`, `"r+"` ...) through C stdio / std (error scenarios).
+        fn open_mode(p: &Path, mode: &str) -> Option<Self::F>;
+        /// `fread` of `n` bytes straight on the file (to provoke a sticky error), returns bytes read.
+        fn file_fread(f: &mut Self::F, n: usize) -> usize;
+        fn file_fwrite(f: &mut Self::F, d: &[u8]) -> usize;
+        fn file_ferror(f: &Self::F) -> bool;
+        fn file_feof_peek(f: &mut Self::F) -> bool;
+        fn file_close(f: Self::F);
+        fn read_open(f: Self::F, v: i32, small: i32, unused: Option<&[u8]>) -> Result<Self::H, (i32, Self::F)>;
+        fn write_open(f: Self::F, bs: i32, v: i32, wf: i32) -> Result<Self::H, (i32, Self::F)>;
+        fn read(h: &mut Self::H, buf: &mut [u8]) -> (i32, i32);
+        fn write(h: &mut Self::H, buf: &[u8]) -> i32;
+        fn read_get_unused(h: &mut Self::H) -> (i32, Vec<u8>);
+        fn read_close(h: Self::H) -> (i32, Closed<Self::F, Self::H>);
+        fn write_close64(h: Self::H, abandon: bool) -> (i32, u64, u64, Closed<Self::F, Self::H>);
+        fn write_close(h: Self::H, abandon: bool) -> (i32, u32, u32, Closed<Self::F, Self::H>);
+        fn bzerror(h: &Self::H) -> (String, i32);
+        fn bzopen(p: &Path, mode: &str) -> Option<Self::H>;
+        fn bzread(h: &mut Self::H, buf: &mut [u8]) -> i32;
+        fn bzwrite(h: &mut Self::H, buf: &[u8]) -> i32;
+        fn bzflush(h: &mut Self::H) -> i32;
+        fn bzclose(h: Self::H);
+    }
+
+    // ---------------------------------------------------------------- the C original
+
+    pub struct CRefFile;
+    pub struct CH {
+        ptr: *mut c::ffi::BzFile,
+        f: CFile,
+    }
+
+    // SAFETY: used by one thread at a time.
+    unsafe impl Send for CH {}
+
+    impl FileApi for CRefFile {
+        type F = CFile;
+        type H = CH;
+        const NAME: &'static str = "C";
+        fn open_read(p: &Path) -> CFile {
+            CFile::open(p, "rb").expect("fopen rb")
+        }
+        fn open_write(p: &Path) -> CFile {
+            CFile::open(p, "wb").expect("fopen wb")
+        }
+        fn open_mode(p: &Path, mode: &str) -> Option<CFile> {
+            CFile::open(p, mode)
+        }
+        fn file_fread(f: &mut CFile, n: usize) -> usize {
+            Stdio::fread(f, &mut vec![0u8; n])
+        }
+        fn file_fwrite(f: &mut CFile, d: &[u8]) -> usize {
+            Stdio::fwrite(f, d)
+        }
+        fn file_ferror(f: &CFile) -> bool {
+            Stdio::ferror(f)
+        }
+        fn file_feof_peek(f: &mut CFile) -> bool {
+            Stdio::feof_peek(f)
+        }
+        fn file_close(f: CFile) {
+            Stdio::fclose(f)
+        }
+        fn read_open(f: CFile, v: i32, small: i32, unused: Option<&[u8]>) -> Result<CH, (i32, CFile)> {
+            let mut err: c_int = 0;
+            let (up, un) = match unused {
+                Some(u) => (u.as_ptr() as *mut c_void, u.len() as c_int),
+                None => (std::ptr::null_mut(), 0),
+            };
+            // SAFETY: f.0 is a live FILE*; the unused buffer is valid for its length.
+            let ptr = unsafe { c::ffi::BZ2_bzReadOpen(&mut err, f.0 as *mut _, v, small, up, un) };
+            if ptr.is_null() {
+                Err((err, f))
+            } else {
+                Ok(CH { ptr, f })
+            }
+        }
+        fn write_open(f: CFile, bs: i32, v: i32, wf: i32) -> Result<CH, (i32, CFile)> {
+            let mut err: c_int = 0;
+            // SAFETY: live FILE*.
+            let ptr = unsafe { c::ffi::BZ2_bzWriteOpen(&mut err, f.0 as *mut _, bs, v, wf) };
+            if ptr.is_null() {
+                Err((err, f))
+            } else {
+                Ok(CH { ptr, f })
+            }
+        }
+        fn read(h: &mut CH, buf: &mut [u8]) -> (i32, i32) {
+            let mut err: c_int = 0;
+            // SAFETY: valid handle and buffer.
+            let n = unsafe { c::ffi::BZ2_bzRead(&mut err, h.ptr, buf.as_mut_ptr() as *mut c_void, buf.len() as c_int) };
+            (err, n)
+        }
+        fn write(h: &mut CH, buf: &[u8]) -> i32 {
+            let mut err: c_int = 0;
+            // SAFETY: valid handle and buffer.
+            unsafe { c::ffi::BZ2_bzWrite(&mut err, h.ptr, buf.as_ptr() as *mut c_void, buf.len() as c_int) };
+            err
+        }
+        fn read_get_unused(h: &mut CH) -> (i32, Vec<u8>) {
+            let mut err: c_int = 0;
+            let mut p: *mut c_void = std::ptr::null_mut();
+            let mut n: c_int = 0;
+            // SAFETY: valid handle; out-parameters are valid.
+            unsafe { c::ffi::BZ2_bzReadGetUnused(&mut err, h.ptr, &mut p, &mut n) };
+            let v = if err == 0 && n > 0 {
+                // SAFETY: C guarantees p points at n readable bytes inside the handle.
+                unsafe { std::slice::from_raw_parts(p as *const u8, n as usize).to_vec() }
+            } else {
+                Vec::new()
+            };
+            (err, v)
+        }
+        fn read_close(h: CH) -> (i32, Closed<CFile, CH>) {
+            let mut err: c_int = 0;
+            // SAFETY: valid handle. On SEQUENCE_ERROR the C returns without freeing it.
+            unsafe { c::ffi::BZ2_bzReadClose(&mut err, h.ptr) };
+            if err == super::BZ_SEQUENCE_ERROR {
+                (err, Err(h))
+            } else {
+                (err, Ok(h.f))
+            }
+        }
+        fn write_close64(h: CH, abandon: bool) -> (i32, u64, u64, Closed<CFile, CH>) {
+            let mut err: c_int = 0;
+            let (mut il, mut ih, mut ol, mut oh): (c_uint, c_uint, c_uint, c_uint) = (0, 0, 0, 0);
+            // SAFETY: valid handle; out-parameters valid.
+            unsafe { c::ffi::BZ2_bzWriteClose64(&mut err, h.ptr, abandon as c_int, &mut il, &mut ih, &mut ol, &mut oh) };
+            let (i, o) = (((ih as u64) << 32) | il as u64, ((oh as u64) << 32) | ol as u64);
+            if is_alive_after_write_close(err) {
+                (err, i, o, Err(h))
+            } else {
+                (err, i, o, Ok(h.f))
+            }
+        }
+        fn write_close(h: CH, abandon: bool) -> (i32, u32, u32, Closed<CFile, CH>) {
+            let mut err: c_int = 0;
+            let (mut i, mut o): (c_uint, c_uint) = (0, 0);
+            // SAFETY: valid handle; out-parameters valid.
+            unsafe { c::ffi::BZ2_bzWriteClose(&mut err, h.ptr, abandon as c_int, &mut i, &mut o) };
+            if is_alive_after_write_close(err) {
+                (err, i, o, Err(h))
+            } else {
+                (err, i, o, Ok(h.f))
+            }
+        }
+        fn bzerror(h: &CH) -> (String, i32) {
+            let mut e: c_int = 0;
+            // SAFETY: valid handle; returns a static string.
+            let s = unsafe { std::ffi::CStr::from_ptr(c::ffi::BZ2_bzerror(h.ptr, &mut e)) };
+            (s.to_string_lossy().into_owned(), e)
+        }
+        fn bzopen(p: &Path, mode: &str) -> Option<CH> {
+            let m = CString::new(mode).unwrap();
+            // SAFETY: valid strings. BZ2_bzopen owns the FILE (closed by BZ2_bzclose); we keep a dummy CFile.
+            let ptr = unsafe { c::ffi::BZ2_bzopen(cpath(p).as_ptr(), m.as_ptr()) };
+            if ptr.is_null() {
+                None
+            } else {
+                Some(CH {
+                    ptr,
+                    f: CFile(std::ptr::null_mut()),
+                })
+            }
+        }
+        fn bzread(h: &mut CH, buf: &mut [u8]) -> i32 {
+            // SAFETY: valid handle and buffer.
+            unsafe { c::ffi::BZ2_bzread(h.ptr, buf.as_mut_ptr() as *mut c_void, buf.len() as c_int) }
+        }
+        fn bzwrite(h: &mut CH, buf: &[u8]) -> i32 {
+            // SAFETY: valid handle and buffer.
+            unsafe { c::ffi::BZ2_bzwrite(h.ptr, buf.as_ptr() as *mut c_void, buf.len() as c_int) }
+        }
+        fn bzflush(h: &mut CH) -> i32 {
+            // SAFETY: valid handle.
+            unsafe { c::ffi::BZ2_bzflush(h.ptr) }
+        }
+        fn bzclose(h: CH) {
+            // SAFETY: valid handle; frees it and closes its FILE.
+            unsafe { c::ffi::BZ2_bzclose(h.ptr) }
+        }
+    }
+
+    /// `BZ2_bzWriteClose*` returns early (handle kept) on exactly these three errors: SEQUENCE_ERROR (read handle),
+    /// IO_ERROR from `ferror` before finishing, and IO_ERROR/other errors from the finishing loop.
+    /// It only frees the handle after reaching the end; every error leaves the handle alive.
+    fn is_alive_after_write_close(err: i32) -> bool {
+        err != super::BZ_OK
+    }
+
+    // ---------------------------------------------------------------- the Rust port
+
+    /// How a Rust `Stdio` is opened in the tests.
+    pub trait OpenFile: Stdio + Sized {
+        fn open_r(p: &Path) -> Self;
+        fn open_w(p: &Path) -> Self;
+        fn open_m(p: &Path, mode: &str) -> Option<Self>;
+        fn bzopen(p: &Path, mode: &str) -> Option<BzFile<Self>>;
+    }
+
+    impl OpenFile for StdFile {
+        fn open_r(p: &Path) -> Self {
+            StdFile::open(p.to_str(), false).expect("open r")
+        }
+        fn open_w(p: &Path) -> Self {
+            StdFile::open(p.to_str(), true).expect("open w")
+        }
+        fn open_m(p: &Path, mode: &str) -> Option<Self> {
+            let f = match mode {
+                "r" | "rb" => std::fs::File::open(p),
+                "w" | "wb" => std::fs::File::create(p),
+                _ => panic!("StdFile::open_m: unsupported mode {mode}"),
+            };
+            f.ok().map(StdFile::from_file)
+        }
+        fn bzopen(p: &Path, mode: &str) -> Option<BzFile<Self>> {
+            bzip2::file::bzopen(p.to_str(), Some(mode))
+        }
+    }
+
+    impl OpenFile for CFile {
+        fn open_r(p: &Path) -> Self {
+            CFile::open(p, "rb").expect("fopen rb")
+        }
+        fn open_w(p: &Path) -> Self {
+            CFile::open(p, "wb").expect("fopen wb")
+        }
+        fn open_m(p: &Path, mode: &str) -> Option<Self> {
+            CFile::open(p, mode)
+        }
+        fn bzopen(p: &Path, mode: &str) -> Option<BzFile<Self>> {
+            let (_, writing, _) = parse_open_mode(mode);
+            let fp = CFile::open(p, if writing { "wb" } else { "rb" })?;
+            bzip2::file::bzopen_with(fp, mode)
+        }
+    }
+
+    pub struct RsFile<F>(std::marker::PhantomData<F>);
+
+    impl<F: OpenFile> FileApi for RsFile<F> {
+        type F = F;
+        type H = BzFile<F>;
+        const NAME: &'static str = "Rust";
+        fn open_read(p: &Path) -> F {
+            F::open_r(p)
+        }
+        fn open_write(p: &Path) -> F {
+            F::open_w(p)
+        }
+        fn open_mode(p: &Path, mode: &str) -> Option<F> {
+            F::open_m(p, mode)
+        }
+        fn file_fread(f: &mut F, n: usize) -> usize {
+            f.fread(&mut vec![0u8; n])
+        }
+        fn file_fwrite(f: &mut F, d: &[u8]) -> usize {
+            f.fwrite(d)
+        }
+        fn file_ferror(f: &F) -> bool {
+            f.ferror()
+        }
+        fn file_feof_peek(f: &mut F) -> bool {
+            f.feof_peek()
+        }
+        fn file_close(f: F) {
+            f.fclose()
+        }
+        fn read_open(f: F, v: i32, small: i32, unused: Option<&[u8]>) -> Result<BzFile<F>, (i32, F)> {
+            BzFile::read_open(f, v, small, unused)
+        }
+        fn write_open(f: F, bs: i32, v: i32, wf: i32) -> Result<BzFile<F>, (i32, F)> {
+            BzFile::write_open(f, bs, v, wf)
+        }
+        fn read(h: &mut BzFile<F>, buf: &mut [u8]) -> (i32, i32) {
+            h.read(buf)
+        }
+        fn write(h: &mut BzFile<F>, buf: &[u8]) -> i32 {
+            h.write(buf)
+        }
+        fn read_get_unused(h: &mut BzFile<F>) -> (i32, Vec<u8>) {
+            let (e, u) = h.read_get_unused();
+            (e, u.to_vec())
+        }
+        fn read_close(h: BzFile<F>) -> (i32, Closed<F, BzFile<F>>) {
+            h.read_close()
+        }
+        fn write_close64(h: BzFile<F>, abandon: bool) -> (i32, u64, u64, Closed<F, BzFile<F>>) {
+            h.write_close64(abandon)
+        }
+        fn write_close(h: BzFile<F>, abandon: bool) -> (i32, u32, u32, Closed<F, BzFile<F>>) {
+            h.write_close(abandon)
+        }
+        fn bzerror(h: &BzFile<F>) -> (String, i32) {
+            let (s, e) = h.bzerror();
+            (s.to_string(), e)
+        }
+        fn bzopen(p: &Path, mode: &str) -> Option<BzFile<F>> {
+            F::bzopen(p, mode)
+        }
+        fn bzread(h: &mut BzFile<F>, buf: &mut [u8]) -> i32 {
+            h.bzread(buf)
+        }
+        fn bzwrite(h: &mut BzFile<F>, buf: &[u8]) -> i32 {
+            h.bzwrite(buf)
+        }
+        fn bzflush(h: &mut BzFile<F>) -> i32 {
+            h.bzflush()
+        }
+        fn bzclose(h: BzFile<F>) {
+            h.bzclose()
+        }
+    }
+
+    /// Rust port over a plain `std::fs::File`.
+    #[cfg(not(feature = "selftest-c"))]
+    pub type SutFile = RsFile<StdFile>;
+    /// Rust port over a real `FILE*` (same libc stdio as the C original).
+    #[cfg(not(feature = "selftest-c"))]
+    pub type SutCFile = RsFile<CFile>;
+    #[cfg(feature = "selftest-c")]
+    pub type SutFile = CRefFile;
+    #[cfg(feature = "selftest-c")]
+    pub type SutCFile = CRefFile;
+
+    #[allow(unused)]
+    fn _unused(_: *const c_char) {}
+}
