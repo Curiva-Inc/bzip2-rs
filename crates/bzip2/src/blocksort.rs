@@ -196,10 +196,20 @@ fn unaligned_bh(zz: i32) -> bool {
 
 /// C: blocksort.c:181 `fallbackSort`.  `block` holds the input bytes
 /// (the C keeps them in the low bytes of `eclass`; they are restored on exit).
-fn fallback_sort(fmap: &mut [u32], eclass: &mut [u32], block: &mut [u8], bhtab: &mut [u32], nblock: i32) {
+fn fallback_sort(
+    fmap: &mut [u32],
+    eclass: &mut [u32],
+    block: &mut [u8],
+    bhtab: &mut [u32],
+    nblock: i32,
+    verb: i32,
+) {
     let mut ftab = [0i32; 257];
     let mut ftab_copy = [0i32; 256];
 
+    if verb >= 4 {
+        vprintf!("        bucket sorting ...\n");
+    }
     for i in 0..nblock as usize {
         ftab[usize::from(block[i])] += 1;
     }
@@ -232,6 +242,9 @@ fn fallback_sort(fmap: &mut [u32], eclass: &mut [u32], block: &mut [u8], bhtab: 
 
     let mut h: i32 = 1;
     loop {
+        if verb >= 4 {
+            vprintf!("        depth {:6} has ", h);
+        }
         let mut j = 0i32;
         for i in 0..nblock {
             if isset_bh(bhtab, i) {
@@ -294,6 +307,10 @@ fn fallback_sort(fmap: &mut [u32], eclass: &mut [u32], block: &mut [u8], bhtab: 
             }
         }
 
+        if verb >= 4 {
+            vprintf!("{:6} unresolved strings\n", n_not_done);
+        }
+
         h = h.wrapping_mul(2);
         if h > nblock || n_not_done == 0 {
             break;
@@ -301,6 +318,9 @@ fn fallback_sort(fmap: &mut [u32], eclass: &mut [u32], block: &mut [u8], bhtab: 
     }
 
     // Reconstruct the original block.
+    if verb >= 4 {
+        vprintf!("        reconstructing block ...\n");
+    }
     let mut j = 0usize;
     for i in 0..nblock as usize {
         while ftab_copy[j] == 0 {
@@ -615,12 +635,17 @@ fn main_sort(
     quadrant: &mut [u16],
     ftab: &mut [u32],
     nblock: i32,
+    verb: i32,
     budget: &mut i32,
 ) {
     let mut running_order = [0i32; 256];
     let mut big_done = [false; 256];
     let mut copy_start = [0i32; 256];
     let mut copy_end = [0i32; 256];
+
+    if verb >= 4 {
+        vprintf!("        main sort initialise ...\n");
+    }
 
     for f in ftab.iter_mut().take(65537) {
         *f = 0;
@@ -647,6 +672,10 @@ fn main_sort(
     for i in 0..BZ_N_OVERSHOOT as usize {
         block[nblock as usize + i] = block[i];
         quadrant[nblock as usize + i] = 0;
+    }
+
+    if verb >= 4 {
+        vprintf!("        bucket sorting ...\n");
     }
 
     for i in 1..=65536usize {
@@ -711,6 +740,8 @@ fn main_sort(
         }
     }
 
+    let mut num_q_sorted: i32 = 0;
+
     for i in 0..=255i32 {
         let ss = running_order[i as usize];
 
@@ -722,7 +753,17 @@ fn main_sort(
                     let lo = (ftab[sb] & CLEARMASK) as i32;
                     let hi = (ftab[sb + 1] & CLEARMASK) as i32 - 1;
                     if hi > lo {
+                        if verb >= 4 {
+                            vprintf!(
+                                "        qsort [{:#x}, {:#x}]   done {}   this {}\n",
+                                ss,
+                                j,
+                                num_q_sorted,
+                                hi - lo + 1
+                            );
+                        }
                         main_qsort3(ptr, block, quadrant, nblock, lo, hi, BZ_N_RADIX, budget);
+                        num_q_sorted += hi - lo + 1;
                         if *budget < 0 {
                             return;
                         }
@@ -791,6 +832,15 @@ fn main_sort(
             }
         }
     }
+
+    if verb >= 4 {
+        vprintf!(
+            "        {} pointers, {} sorted, {} scanned\n",
+            nblock,
+            num_q_sorted,
+            nblock - num_q_sorted
+        );
+    }
 }
 
 /// Scratch memory for block sorting, owned by the compressor.
@@ -809,11 +859,12 @@ pub fn block_sort(
     ftab: &mut [u32],
     scratch: &mut SortScratch,
     nblock: i32,
+    verb: i32,
     work_factor: i32,
 ) -> i32 {
     if nblock < 10000 {
         ensure_eclass(scratch, nblock);
-        fallback_sort(ptr, &mut scratch.eclass, block, ftab, nblock);
+        fallback_sort(ptr, &mut scratch.eclass, block, ftab, nblock, verb);
     } else {
         let need = nblock as usize + BZ_N_OVERSHOOT as usize;
         if scratch.quadrant.len() < need {
@@ -830,11 +881,22 @@ pub fn block_sort(
         let budget_init = nblock * ((wfact - 1) / 3);
         let mut budget = budget_init;
 
-        main_sort(ptr, block, &mut scratch.quadrant, ftab, nblock, &mut budget);
+        main_sort(ptr, block, &mut scratch.quadrant, ftab, nblock, verb, &mut budget);
+        if verb >= 3 {
+            vprintf!(
+                "      {} work, {} block, ratio {:5.2}\n",
+                budget_init.wrapping_sub(budget),
+                nblock,
+                f64::from(budget_init.wrapping_sub(budget) as f32 / (if nblock == 0 { 1 } else { nblock }) as f32)
+            );
+        }
 
         if budget < 0 {
             ensure_eclass(scratch, nblock);
-            fallback_sort(ptr, &mut scratch.eclass, block, ftab, nblock);
+            if verb >= 2 {
+                vprintf!("    too repetitive; using fallback sorting algorithm\n");
+            }
+            fallback_sort(ptr, &mut scratch.eclass, block, ftab, nblock, verb);
         }
     }
 

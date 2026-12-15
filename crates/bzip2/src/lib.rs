@@ -6,6 +6,14 @@
 //! `crctable.c` -> [`crctable`], `randtable.c` -> [`randtable`].
 #![forbid(unsafe_code)]
 
+/// C: `VPrintfN` of bzlib_private.h (`fprintf(stderr, ...)`); a failed write to stderr is ignored.
+macro_rules! vprintf {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = std::io::stderr().write_fmt(format_args!($($arg)*));
+    }};
+}
+
 mod blocksort;
 pub mod bzlib;
 mod compress;

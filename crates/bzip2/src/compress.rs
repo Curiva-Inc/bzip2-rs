@@ -474,6 +474,14 @@ impl EState {
 
     /// C: compress.c:268 `sendMTFValues`.
     fn send_mtf_values(&mut self) {
+        if self.verbosity >= 3 {
+            vprintf!(
+                "      {} in block, {} after MTF & 1-2 coding, {}+2 syms in use\n",
+                self.nblock,
+                self.n_mtf,
+                self.n_in_use
+            );
+        }
         let alpha_size = (self.n_in_use + 2) as usize;
 
         for t in 0..BZ_N_GROUPS {
@@ -514,6 +522,17 @@ impl EState {
                     ge -= 1;
                 }
 
+                if self.verbosity >= 3 {
+                    vprintf!(
+                        "      initial group {}, [{} .. {}], has {} syms ({:4.1}%)\n",
+                        n_part,
+                        gs,
+                        ge,
+                        a_freq,
+                        (100.0 * f64::from(a_freq as f32)) / f64::from(self.n_mtf as f32)
+                    );
+                }
+
                 for v in 0..alpha_size {
                     if v as i32 >= gs && v as i32 <= ge {
                         self.len[(n_part - 1) as usize][v] = BZ_LESSER_ICOST;
@@ -530,7 +549,9 @@ impl EState {
 
         // Iterate up to BZ_N_ITERS times to improve the tables.
         let mut n_selectors = 0usize;
-        for _iter in 0..BZ_N_ITERS {
+        for iter in 0..BZ_N_ITERS {
+            let mut fave = [0i32; BZ_N_GROUPS];
+            let mut totc: i32 = 0;
             for t in 0..n_groups {
                 for v in 0..alpha_size {
                     self.rfreq[t][v] = 0;
@@ -564,6 +585,8 @@ impl EState {
                         bt = t as i32;
                     }
                 }
+                totc = totc.wrapping_add(bc);
+                fave[bt as usize] += 1;
                 self.selector[n_selectors] = bt as u8;
                 n_selectors += 1;
 
@@ -572,6 +595,14 @@ impl EState {
                 }
 
                 gs = ge + 1;
+            }
+
+            if self.verbosity >= 3 {
+                vprintf!("      pass {}: size is {}, grp uses are ", iter + 1, totc / 8);
+                for f in fave.iter().take(n_groups) {
+                    vprintf!("{} ", f);
+                }
+                vprintf!("\n");
             }
 
             for t in 0..n_groups {
@@ -618,6 +649,7 @@ impl EState {
         }
 
         // Transmit the mapping table.
+        let mut n_bytes = self.num_z();
         {
             let mut in_use16 = [false; 16];
             for i in 0..16 {
@@ -640,9 +672,14 @@ impl EState {
                     }
                 }
             }
+
+            if self.verbosity >= 3 {
+                vprintf!("      bytes: mapping {}, ", self.num_z() - n_bytes);
+            }
         }
 
         // Now the selectors.
+        n_bytes = self.num_z();
         self.bs_w(3, n_groups as u32);
         self.bs_w(15, n_selectors as u32);
         for i in 0..n_selectors {
@@ -651,8 +688,12 @@ impl EState {
             }
             self.bs_w(1, 0);
         }
+        if self.verbosity >= 3 {
+            vprintf!("selectors {}, ", self.num_z() - n_bytes);
+        }
 
         // Now the coding tables.
+        n_bytes = self.num_z();
         for t in 0..n_groups {
             let mut curr = i32::from(self.len[t][0]);
             self.bs_w(5, curr as u32);
@@ -669,7 +710,12 @@ impl EState {
             }
         }
 
+        if self.verbosity >= 3 {
+            vprintf!("code lengths {}, ", self.num_z() - n_bytes);
+        }
+
         // And finally, the block data proper
+        n_bytes = self.num_z();
         let mut sel_ctr = 0usize;
         let mut gs = 0usize;
         loop {
@@ -690,6 +736,9 @@ impl EState {
             gs = ge + 1;
             sel_ctr += 1;
         }
+        if self.verbosity >= 3 {
+            vprintf!("codes {}\n", self.num_z() - n_bytes);
+        }
     }
 
     /// C: compress.c:589 `BZ2_compressBlock`.
@@ -702,12 +751,23 @@ impl EState {
                 self.zbits.clear();
             }
 
+            if self.verbosity >= 2 {
+                vprintf!(
+                    "    block {}: crc = 0x{:08x}, combined CRC = 0x{:08x}, size = {}\n",
+                    self.block_no,
+                    self.block_crc,
+                    self.combined_crc,
+                    self.nblock
+                );
+            }
+
             self.orig_ptr = block_sort(
                 &mut self.ptr,
                 &mut self.block,
                 &mut self.ftab,
                 &mut self.scratch,
                 self.nblock,
+                self.verbosity,
                 self.work_factor,
             );
         }
@@ -750,6 +810,9 @@ impl EState {
             self.bs_put_uchar(0x50);
             self.bs_put_uchar(0x90);
             self.bs_put_uint32(self.combined_crc);
+            if self.verbosity >= 2 {
+                vprintf!("    final combined CRC = 0x{:08x}\n   ", self.combined_crc);
+            }
             self.bs_finish_write();
         }
     }

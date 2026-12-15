@@ -696,6 +696,12 @@ impl DState {
                 }
                 if self.nblock_used == self.nblock + 1 && self.state_out_len == 0 {
                     self.calculated_block_crc = !self.calculated_block_crc;
+                    if self.verbosity >= 3 {
+                        vprintf!(" {{0x{:08x}, 0x{:08x}}}", self.stored_block_crc, self.calculated_block_crc);
+                    }
+                    if self.verbosity >= 2 {
+                        vprintf!("]");
+                    }
                     if self.calculated_block_crc != self.stored_block_crc {
                         return BZ_DATA_ERROR;
                     }
@@ -710,6 +716,13 @@ impl DState {
             if self.state >= BZ_X_MAGIC_1 {
                 let r = self.decompress(io);
                 if r == BZ_STREAM_END {
+                    if self.verbosity >= 3 {
+                        vprintf!(
+                            "\n    combined CRCs: stored = 0x{:08x}, computed = 0x{:08x}",
+                            self.stored_combined_crc,
+                            self.calculated_combined_crc
+                        );
+                    }
                     if self.calculated_combined_crc != self.stored_combined_crc {
                         return BZ_DATA_ERROR;
                     }
@@ -945,6 +958,9 @@ impl DState {
         self.state_out_ch = 0;
         self.calculated_block_crc = 0xffff_ffff;
         self.state = BZ_X_OUTPUT;
+        if self.verbosity >= 2 {
+            vprintf!("rt+rld");
+        }
 
         if self.small_decompress {
             // Make a copy of cftab, used in generation of T
@@ -1167,6 +1183,9 @@ impl DState {
                         ret_err!(BZ_DATA_ERROR);
                     }
                     self.curr_block_no += 1;
+                    if self.verbosity >= 2 {
+                        vprintf!("\n    [{}: huff+mtf ", self.curr_block_no);
+                    }
                     self.stored_block_crc = 0;
                     self.state = BZ_X_BCRC_1;
                 }
