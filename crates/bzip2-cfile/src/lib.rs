@@ -22,6 +22,30 @@ impl CFile {
     pub fn as_ptr(&self) -> *mut FILE {
         self.0
     }
+    /// The C `stdin`.
+    pub fn stdin() -> CFile {
+        // SAFETY: reading the libc global.
+        CFile(unsafe { stdin })
+    }
+    /// The C `stdout`.
+    pub fn stdout() -> CFile {
+        // SAFETY: reading the libc global.
+        CFile(unsafe { stdout })
+    }
+    /// `fopen(path, writing ? "wb" : "rb")`; None when fopen fails.
+    pub fn fopen(path: &std::ffi::CStr, writing: bool) -> Option<CFile> {
+        let mode = if writing { c"wb" } else { c"rb" };
+        // SAFETY: both strings are NUL-terminated.
+        let f = unsafe { libc::fopen(path.as_ptr(), mode.as_ptr()) };
+        (!f.is_null()).then_some(CFile(f))
+    }
+    /// `fdopen(fd, writing ? "wb" : "rb")`; None when fdopen fails.
+    pub fn fdopen(fd: libc::c_int, writing: bool) -> Option<CFile> {
+        let mode = if writing { c"wb" } else { c"rb" };
+        // SAFETY: mode is NUL-terminated; fdopen validates the descriptor itself.
+        let f = unsafe { libc::fdopen(fd, mode.as_ptr()) };
+        (!f.is_null()).then_some(CFile(f))
+    }
 }
 
 impl Stdio for CFile {

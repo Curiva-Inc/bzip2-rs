@@ -15,7 +15,22 @@ path = "src/bin/bzip2.rs"
 name = "bzip2recover"
 path = "src/bin/bzip2recover.rs"
 
+[[bin]]
+name = "spewg"
+path = "src/bin/spewg.rs"
+
+[[bin]]
+name = "mk251"
+path = "src/bin/mk251.rs"
+
+[[bin]]
+name = "unzcrash"
+path = "src/bin/unzcrash.rs"
+
 [dependencies]
 bzip2 = { path = "../bzip2" }
 libc = "0.2"
 bzip2-cfile = { path = "../bzip2-cfile" }
+
+[dev-dependencies]
+bzip2-oracle = { path = "../bzip2-oracle" }
