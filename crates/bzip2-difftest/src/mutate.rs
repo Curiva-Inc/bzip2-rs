@@ -15,20 +15,20 @@ pub struct Mutant {
 /// a very compressible input) and streams with RLE runs, random data, tiny inputs.
 pub fn base_streams() -> Vec<Vec<u8>> {
     let mut v = Vec::new();
-    v.out.push_m(c_compress(b"", 9, 30));
-    v.out.push_m(c_compress(b"x", 1, 30));
-    v.out.push_m(c_compress(b"hello, hello, hello world\n", 9, 30));
-    v.out.push_m(c_compress(&vec![b'a'; 1000], 5, 30));
-    v.out.push_m(c_compress(&corpus::random_bytes(31, 150), 3, 30));
-    v.out.push_m(c_compress(&corpus::text(32, 1200), 9, 0));
-    v.out.push_m(c_compress(&corpus::periodic(7, 900), 2, 1));
-    v.out.push_m(c_compress(&corpus::zero_runs(33, 900), 9, 250));
+    v.push(c_compress(b"", 9, 30));
+    v.push(c_compress(b"x", 1, 30));
+    v.push(c_compress(b"hello, hello, hello world\n", 9, 30));
+    v.push(c_compress(&vec![b'a'; 1000], 5, 30));
+    v.push(c_compress(&corpus::random_bytes(31, 150), 3, 30));
+    v.push(c_compress(&corpus::text(32, 1200), 9, 0));
+    v.push(c_compress(&corpus::periodic(7, 900), 2, 1));
+    v.push(c_compress(&corpus::zero_runs(33, 900), 9, 250));
     for f in ["words1", "words2"] {
         let d = corpus::oracle_files().into_iter().find(|s| s.name == f).unwrap().data;
-        v.out.push_m(c_compress(&d, 4, 30));
+        v.push(c_compress(&d, 4, 30));
     }
     // multi-block: 250k of a period-7 pattern at block size 1 gives three tiny blocks
-    v.out.push_m(c_compress(&corpus::periodic(7, 250_000), 1, 30));
+    v.push(c_compress(&corpus::periodic(7, 250_000), 1, 30));
     v
 }
 
@@ -173,7 +173,7 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
                 let n = rng.below(300);
                 let dg = b'1' + rng.below(9) as u8;
                 d = b"BZh".to_vec();
-                d.out.push_m(dg);
+                d.push(dg);
                 d.extend(rng.bytes(n));
                 "garbage-with-header".to_string()
             }
@@ -182,7 +182,7 @@ pub fn generate(bases: &[Vec<u8>], total: usize, seed: u64) -> Vec<Mutant> {
                 let n = rng.below(200);
                 let dg = b'1' + rng.below(9) as u8;
                 d = b"BZh".to_vec();
-                d.out.push_m(dg);
+                d.push(dg);
                 d.extend_from_slice(&[0x31, 0x41, 0x59, 0x26, 0x53, 0x59]);
                 d.extend(rng.bytes(n));
                 "garbage-with-block-magic".to_string()

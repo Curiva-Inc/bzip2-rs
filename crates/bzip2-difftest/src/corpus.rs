@@ -125,11 +125,13 @@ pub fn edge_cases() -> Vec<Sample> {
     for n in 1..=300usize {
         v.push(s(format!("run-a-x{n}"), vec![b'a'; n]));
     }
-    for &base in &[4usize, 5, 255, 256, 259, 260] {
-        for n in [base - 1, base, base + 1] {
-            for &b in &[0x00u8, 0xFF] {
-                v.push(s(format!("run-{b:#04x}-x{n}"), vec![b; n]));
-            }
+    let lens: std::collections::BTreeSet<usize> = [4usize, 5, 255, 256, 259, 260]
+        .iter()
+        .flat_map(|&base| [base - 1, base, base + 1])
+        .collect();
+    for n in lens {
+        for &b in &[0x00u8, 0xFF] {
+            v.push(s(format!("run-{b:#04x}-x{n}"), vec![b; n]));
         }
     }
     // longer runs around the 255+4 split points of RLE1
@@ -315,4 +317,94 @@ pub fn small_set() -> Vec<Sample> {
         s("periodic-3-2000", periodic(3, 2000)),
         words3,
     ]
+}
+
+extern "C" {
+    /// The C original's randomisation table (`randtable.c`), linked from the oracle library.
+    static BZ2_rNums: [i32; 512];
+}
+
+/// bzip2's CRC-32 (MSB first, poly 0x04c11db7, init 0xffffffff, final complement).
+pub fn bz_crc32(data: &[u8]) -> u32 {
+    let mut crc = 0xffff_ffffu32;
+    for &b in data {
+        crc ^= (b as u32) << 24;
+        for _ in 0..8 {
+            crc = if crc & 0x8000_0000 != 0 { (crc << 1) ^ 0x04c1_1db7 } else { crc << 1 };
+        }
+    }
+    !crc
+}
+
+/// The XOR mask the decoder applies to the (RLE1-encoded) bytes of a *randomised* block.
+fn rand_mask(n: usize) -> Vec<u8> {
+    let (mut r_to_go, mut r_pos) = (0i32, 0usize);
+    let mut m = Vec::with_capacity(n);
+    for _ in 0..n {
+        if r_to_go == 0 {
+            // SAFETY: reading an immutable table of the linked C library.
+            r_to_go = unsafe { BZ2_rNums[r_pos] };
+            r_pos += 1;
+            if r_pos == 512 {
+                r_pos = 0;
+            }
+        }
+        r_to_go -= 1;
+        m.push(if r_to_go == 1 { 1 } else { 0 });
+    }
+    m
+}
+
+/// A hand-built single-block stream whose block has the *randomised* bit set (the 1.0.8 compressor never produces
+/// one), plus the bytes a correct decoder must output. Method: pick run-free data D, let B = D xor mask (also
+/// run-free); the C compressor encodes B as an ordinary block; then the stored block CRC is replaced by crc(D), the
+/// randomised bit (the bit after the CRC) is set, and the combined CRC in the stream footer is replaced by crc(D).
+/// Returns `None` only if B accidentally contains a run of 4 (try another seed).
+pub fn randomised_stream(seed: u64, n: usize, bs: i32) -> Option<(Vec<u8>, Vec<u8>)> {
+    assert!(n >= 1 && n < 100000 * bs as usize - 19);
+    let d = no_runs(seed, n);
+    let mask = rand_mask(n);
+    let b: Vec<u8> = d.iter().zip(&mask).map(|(x, m)| x ^ m).collect();
+    if b.windows(4).any(|w| w[0] == w[1] && w[1] == w[2] && w[2] == w[3]) {
+        return None;
+    }
+    let mut st = crate::c_compress(&b, bs, 30);
+    let crc_b = bz_crc32(&b);
+    let crc_d = bz_crc32(&d);
+    // block header: "BZh9" + 48-bit magic + 32-bit CRC (bytes 10..14), then the randomised bit
+    assert_eq!(u32::from_be_bytes([st[10], st[11], st[12], st[13]]), crc_b, "unexpected block layout");
+    st[10..14].copy_from_slice(&crc_d.to_be_bytes());
+    assert_eq!(st[14] & 0x80, 0, "block was already randomised?");
+    st[14] |= 0x80;
+    // footer: 48-bit end magic then the 32-bit combined CRC (== block CRC for one block), at an unknown bit offset
+    let total_bits = st.len() * 8;
+    let get_bit = |st: &[u8], i: usize| (st[i / 8] >> (7 - i % 8)) & 1;
+    let mut patched = false;
+    for pad in 0..8 {
+        let start = total_bits - pad - 80;
+        let mut magic = 0u64;
+        for i in 0..48 {
+            magic = (magic << 1) | get_bit(&st, start + i) as u64;
+        }
+        let mut crc = 0u32;
+        for i in 0..32 {
+            crc = (crc << 1) | get_bit(&st, start + 48 + i) as u32;
+        }
+        if magic == 0x1772_4538_5090 && crc == crc_b {
+            for i in 0..32 {
+                let bit = (crc_d >> (31 - i)) & 1;
+                let pos = start + 48 + i;
+                let mask = 0x80u8 >> (pos % 8);
+                if bit == 1 {
+                    st[pos / 8] |= mask;
+                } else {
+                    st[pos / 8] &= !mask;
+                }
+            }
+            patched = true;
+            break;
+        }
+    }
+    assert!(patched, "could not locate the stream footer");
+    Some((st, d))
 }

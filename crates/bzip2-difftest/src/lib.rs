@@ -931,3 +931,77 @@ pub fn assert_no_mismatch(test: &str, total: usize, mismatches: &[String]) {
     }
     panic!("{s}");
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// shared checks
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Compare `buff_to_buff_compress` of C and the system under test (whole destination buffer).
+pub fn check_b2b_compress(data: &[u8], bs: i32, wf: i32) -> Option<String> {
+    let cap = compress_bound(data.len());
+    let r = b2b_compress::<CRef>(data, cap, bs, 0, wf);
+    let s = match catch(|| b2b_compress::<Sut>(data, cap, bs, 0, wf)) {
+        Ok(s) => s,
+        Err(p) => return Some(p),
+    };
+    r.diff(&s)
+}
+
+/// Compare `buff_to_buff_decompress` of C and the system under test.
+pub fn check_b2b_decompress(stream: &[u8], cap: usize, small: i32) -> Option<String> {
+    let r = b2b_decompress::<CRef>(stream, cap, small, 0);
+    let s = match catch(|| b2b_decompress::<Sut>(stream, cap, small, 0)) {
+        Ok(s) => s,
+        Err(p) => return Some(p),
+    };
+    r.diff(&s)
+}
+
+/// Compress with C at (bs, wf), then require: the SUT produces the same bytes; the SUT and C decode them (both
+/// `small` modes) to `data`.
+pub fn check_full_cycle(data: &[u8], bs: i32, wf: i32) -> Option<String> {
+    if let Some(d) = check_b2b_compress(data, bs, wf) {
+        return Some(format!("compress bs={bs} wf={wf}: {d}"));
+    }
+    let st = c_compress(data, bs, wf);
+    for small in [0, 1] {
+        let cap = data.len() + 1;
+        if let Some(d) = check_b2b_decompress(&st, cap, small) {
+            return Some(format!("decompress small={small}: {d}"));
+        }
+        let r = b2b_decompress::<CRef>(&st, cap, small, 0);
+        if r.ret != BZ_OK || r.output() != data {
+            return Some(format!("C round trip broken (harness bug?): {r:?}"));
+        }
+    }
+    None
+}
+
+/// Run `f` over `items` on a few threads; the collected failure messages (in item order).
+pub fn par_check<T: Sync>(items: &[T], f: impl Fn(&T) -> Option<String> + Sync) -> Vec<String> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
+    let next = AtomicUsize::new(0);
+    let res: Mutex<Vec<(usize, String)>> = Mutex::new(Vec::new());
+    let nthreads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4);
+    std::thread::scope(|sc| {
+        for _ in 0..nthreads {
+            sc.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                if i >= items.len() {
+                    break;
+                }
+                let r = match catch(|| f(&items[i])) {
+                    Ok(r) => r,
+                    Err(p) => Some(p),
+                };
+                if let Some(m) = r {
+                    res.lock().unwrap().push((i, m));
+                }
+            });
+        }
+    });
+    let mut v = res.into_inner().unwrap();
+    v.sort_by_key(|x| x.0);
+    v.into_iter().map(|x| x.1).collect()
+}
