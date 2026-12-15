@@ -456,7 +456,7 @@ mod tests {
         assert_eq!(out_file_name(b"dir/sub/file.bz2", 11), b"dir/sub/rec00012file.bz2");
         assert_eq!(out_file_name(b"file", 0), b"rec00001file.bz2");
         assert_eq!(out_file_name(b"a/b", 123456), b"a/rec123457b.bz2");
-        assert_eq!(out_file_name(b"x/.bz2", 0), b"x/rec00001.bz2.bz2");
+        assert_eq!(out_file_name(b"x/.bz2", 0), b"x/rec00001.bz2");
     }
 
     #[test]
