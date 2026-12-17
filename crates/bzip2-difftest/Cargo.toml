@@ -8,7 +8,7 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-bzip2 = { path = "../bzip2" }
+bzip2 = { path = "../bzip2", package = "curiva-bzip2" }
 bzip2-oracle = { path = "../bzip2-oracle" }
 
 [features]

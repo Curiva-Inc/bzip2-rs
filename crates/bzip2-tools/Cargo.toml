@@ -28,7 +28,7 @@ name = "unzcrash"
 path = "src/bin/unzcrash.rs"
 
 [dependencies]
-bzip2 = { path = "../bzip2" }
+bzip2 = { path = "../bzip2", package = "curiva-bzip2" }
 libc = "0.2"
 bzip2-cfile = { path = "../bzip2-cfile" }
 

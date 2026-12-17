@@ -1,10 +1,17 @@
 [package]
-name = "bzip2"
+# The package is `curiva-bzip2` on crates.io (the name `bzip2` belongs to another crate there); the library is
+# `bzip2`, so code says `use bzip2::...` and the workspace crates depend on it with `package = "curiva-bzip2"`.
+name = "curiva-bzip2"
+readme = "../../README.md"
+keywords = ["bzip2", "libbz2", "compression", "decompression"]
+categories = ["compression"]
 description = "Rust port of libbz2 1.0.8 (compress, decompress, bzlib low- and high-level API), byte-identical to the C original."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
-publish = false
+
+[lib]
+name = "bzip2"
 
 [dependencies]
