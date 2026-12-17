@@ -1,7 +1,7 @@
 //! What damaged input looks like to the caller: every failure is a `BZ_*` code, never a panic.
 //!
 //! ```text
-//! cargo run --release -p curiva-bzip2 --example corrupt [file.bz2]
+//! cargo run --release -p rs-bzip2 --example corrupt [file.bz2]
 //! ```
 //!
 //! Without arguments a stream is made and damaged in several ways. With a file the example checks it the way

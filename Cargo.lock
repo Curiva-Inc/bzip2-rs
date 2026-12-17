@@ -7,16 +7,16 @@ name = "bzip2-capi"
 version = "1.0.8"
 dependencies = [
  "bzip2-cfile",
- "curiva-bzip2",
  "libc",
+ "rs-bzip2",
 ]
 
 [[package]]
 name = "bzip2-cfile"
 version = "1.0.8"
 dependencies = [
- "curiva-bzip2",
  "libc",
+ "rs-bzip2",
 ]
 
 [[package]]
@@ -24,7 +24,7 @@ name = "bzip2-difftest"
 version = "1.0.8"
 dependencies = [
  "bzip2-oracle",
- "curiva-bzip2",
+ "rs-bzip2",
 ]
 
 [[package]]
@@ -41,8 +41,8 @@ version = "1.0.8"
 dependencies = [
  "bzip2-cfile",
  "bzip2-oracle",
- "curiva-bzip2",
  "libc",
+ "rs-bzip2",
 ]
 
 [[package]]
@@ -56,10 +56,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "curiva-bzip2"
-version = "1.0.8"
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -70,6 +66,10 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "rs-bzip2"
+version = "1.0.8"
 
 [[package]]
 name = "shlex"

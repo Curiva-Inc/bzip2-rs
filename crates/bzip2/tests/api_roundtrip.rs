@@ -1,6 +1,6 @@
 //! Self-contained tests of the public API: compress with the port, decompress with the port, check the result.
 //!
-//! These need no C oracle and no test corpus, so they run in a bare `cargo test -p curiva-bzip2`. They do not show
+//! These need no C oracle and no test corpus, so they run in a bare `cargo test -p rs-bzip2`. They do not show
 //! exactness with the C library (that is `bzip2-difftest`'s job); they show that the documented entry points
 //! work together, that every way of feeding the streaming API gives the same bytes, and that damaged input is
 //! reported with the right `BZ_*` code instead of a panic.
