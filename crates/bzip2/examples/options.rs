@@ -1,7 +1,7 @@
 //! The three knobs: block size (1..=9), work factor (0..=250) and the decompressor's small mode.
 //!
 //! ```text
-//! cargo run --release -p bzip2 --example options [input-file]
+//! cargo run --release -p curiva-bzip2 --example options [input-file]
 //! ```
 //!
 //! Without an input file 2 MB of text-like data are made up.

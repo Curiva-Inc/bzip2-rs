@@ -1,9 +1,9 @@
 //! Streaming: compress or decompress from any reader to any writer with fixed-size buffers, as a filter.
 //!
 //! ```text
-//! cargo run --release -p bzip2 --example stream
-//! cargo run --release -p bzip2 --example stream -- compress   [input [output]]
-//! cargo run --release -p bzip2 --example stream -- decompress [input [output]]
+//! cargo run --release -p curiva-bzip2 --example stream
+//! cargo run --release -p curiva-bzip2 --example stream -- compress   [input [output]]
+//! cargo run --release -p curiva-bzip2 --example stream -- decompress [input [output]]
 //! ```
 //!
 //! Without arguments the example compresses and decompresses data it makes up, and checks the result. With

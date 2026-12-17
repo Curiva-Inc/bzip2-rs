@@ -3,15 +3,11 @@
 version = 4
 
 [[package]]
-name = "bzip2"
-version = "1.0.8"
-
-[[package]]
 name = "bzip2-capi"
 version = "1.0.8"
 dependencies = [
- "bzip2",
  "bzip2-cfile",
+ "curiva-bzip2",
  "libc",
 ]
 
@@ -19,7 +15,7 @@ dependencies = [
 name = "bzip2-cfile"
 version = "1.0.8"
 dependencies = [
- "bzip2",
+ "curiva-bzip2",
  "libc",
 ]
 
@@ -27,8 +23,8 @@ dependencies = [
 name = "bzip2-difftest"
 version = "1.0.8"
 dependencies = [
- "bzip2",
  "bzip2-oracle",
+ "curiva-bzip2",
 ]
 
 [[package]]
@@ -43,9 +39,9 @@ dependencies = [
 name = "bzip2-tools"
 version = "1.0.8"
 dependencies = [
- "bzip2",
  "bzip2-cfile",
  "bzip2-oracle",
+ "curiva-bzip2",
  "libc",
 ]
 
@@ -58,6 +54,10 @@ dependencies = [
  "find-msvc-tools",
  "shlex",
 ]
+
+[[package]]
+name = "curiva-bzip2"
+version = "1.0.8"
 
 [[package]]
 name = "find-msvc-tools"

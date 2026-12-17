@@ -1,7 +1,7 @@
 //! Compress a buffer and decompress it again, each with one call.
 //!
 //! ```text
-//! cargo run --release -p bzip2 --example buffer [input-file [output.bz2]]
+//! cargo run --release -p curiva-bzip2 --example buffer [input-file [output.bz2]]
 //! ```
 //!
 //! Without arguments a text is made up in memory. With an input file that file is compressed, and with an

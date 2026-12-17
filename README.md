@@ -15,10 +15,11 @@ and a C ABI.
 
 ```toml
 [dependencies]
-bzip2 = { git = "https://github.com/Curiva-Inc/bzip2-rs" }
+curiva-bzip2 = "1.0"
 ```
 
-The crate is not published on crates.io; the `bzip2` crate there is a different project.
+The package is `curiva-bzip2` (the `bzip2` crate on crates.io is a different project); the library inside it is
+named `bzip2`, so code says `use bzip2::...`.
 
 ## Quick start
 
@@ -53,10 +54,10 @@ assert_eq!(&restored[..len as usize], &data[..]);
 The examples are in `crates/bzip2/examples`. Each runs with no arguments and also accepts file paths:
 
 ```
-cargo run --release -p bzip2 --example buffer
-cargo run --release -p bzip2 --example stream -- compress notes.txt notes.txt.bz2
-cargo run --release -p bzip2 --example stream -- decompress notes.txt.bz2 notes.out
-cargo doc -p bzip2 --no-deps        # API documentation, in target/doc/bzip2
+cargo run --release -p curiva-bzip2 --example buffer
+cargo run --release -p curiva-bzip2 --example stream -- compress notes.txt notes.txt.bz2
+cargo run --release -p curiva-bzip2 --example stream -- decompress notes.txt.bz2 notes.out
+cargo doc -p curiva-bzip2 --no-deps        # API documentation, in target/doc/bzip2
 ```
 
 Damaged input is reported as a negative `BZ_*` code (`BZ_DATA_ERROR`, `BZ_DATA_ERROR_MAGIC`,
@@ -90,7 +91,7 @@ build on Linux; on macOS they currently do not compile (see [Status](#status)).
 ## Tests
 
 ```
-cargo test --release -p bzip2        # the library's own tests; nothing to download
+cargo test --release -p curiva-bzip2        # the library's own tests; nothing to download
 ```
 
 These compress and decompress with the port itself: every block size, work factors, small mode, the streaming

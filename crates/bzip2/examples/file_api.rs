@@ -1,7 +1,7 @@
 //! The `bzopen` / `bzwrite` / `bzread` / `bzclose` calls: a `.bz2` file handled like an ordinary file.
 //!
 //! ```text
-//! cargo run --release -p bzip2 --example file_api [path.bz2]
+//! cargo run --release -p curiva-bzip2 --example file_api [path.bz2]
 //! ```
 //!
 //! Without an argument the file is made in the system's temporary directory and removed afterwards. With a
