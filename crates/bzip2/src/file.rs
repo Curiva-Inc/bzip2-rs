@@ -6,6 +6,38 @@
 //! flag, ...). `bzip2-cfile` implements [`Stdio`] over a real `FILE*`; [`StdFile`] implements it over
 //! `std::fs::File`/stdin/stdout.
 //!
+//! # Reading and writing a `.bz2` file
+//!
+//! [`bzopen`] with `bzwrite`/`bzread`/`bzclose` is the short form (results are byte counts, -1 is an error,
+//! [`BzFile::bzerror`] says which):
+//!
+//! ```
+//! use bzip2::file::bzopen;
+//!
+//! let path = std::env::temp_dir().join(format!("bzip2-rs-doc-{}.bz2", std::process::id()));
+//! let path = path.to_str().expect("utf-8 path");
+//!
+//! let mut file = bzopen(Some(path), Some("w9")).expect("create"); // "w" + block size
+//! assert_eq!(file.bzwrite(b"hello, file"), 11);
+//! file.bzclose(); // finishes the stream
+//!
+//! let mut file = bzopen(Some(path), Some("r")).expect("open"); // "rs" would select small mode
+//! let mut buf = [0u8; 100];
+//! assert_eq!(file.bzread(&mut buf), 11);
+//! assert_eq!(&buf[..11], b"hello, file");
+//! assert_eq!(file.bzread(&mut buf), 0); // end of the stream
+//! file.bzclose();
+//! # std::fs::remove_file(path).unwrap();
+//! ```
+//!
+//! [`BzFile::write_open`], [`BzFile::write`], [`BzFile::write_close64`] and [`BzFile::read_open`],
+//! [`BzFile::read`], [`BzFile::read_close`] are the long form: every call reports a `BZ_*` code, the block
+//! size, work factor and small mode are arguments, and after [`BZ_STREAM_END`]
+//! [`BzFile::read_get_unused`] returns the bytes read past the end of the stream, to hand to the next
+//! `read_open` when a file holds several streams. Both forms work on anything that implements [`Stdio`].
+//!
+//! # Differences from the C functions
+//!
 //! Extensions over the original skeleton (a C behaviour could not be expressed otherwise):
 //! * `BZ2_bzReadClose` / `BZ2_bzWriteClose64` return early *without freeing* the handle on some errors (the caller
 //!   may then call close again, `BZ2_bzclose` does). `read_close`/`write_close64` therefore return
@@ -20,6 +52,8 @@ use crate::{
     BZ_SEQUENCE_ERROR, BZ_STREAM_END, BZ_UNEXPECTED_EOF,
 };
 
+/// Size of a [`BzFile`]'s buffer, and so the most bytes [`BzFile::read_get_unused`] can return or
+/// [`BzFile::read_open`] can take as `unused`.
 pub const BZ_MAX_UNUSED: usize = 5000;
 
 /// The `<stdio.h>` operations bzlib.c performs on a `FILE*`.
@@ -493,12 +527,15 @@ impl StdFile {
             error: false,
         }
     }
+    /// Wraps an open file.
     pub fn from_file(f: File) -> StdFile {
         StdFile::new(Inner::File(f))
     }
+    /// Standard input.
     pub fn stdin() -> StdFile {
         StdFile::new(Inner::Stdin)
     }
+    /// Standard output.
     pub fn stdout() -> StdFile {
         StdFile::new(Inner::Stdout)
     }
